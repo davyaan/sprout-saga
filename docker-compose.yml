@@ -1,12 +1,120 @@
 services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-convex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-convex_dev_password}
+      # Must match CONVEX_INSTANCE_NAME with hyphens replaced by underscores.
+      POSTGRES_DB: ${POSTGRES_DB:-convex_self_hosted}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-convex} -d ${POSTGRES_DB:-convex_self_hosted}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: quay.io/minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-minioadmin_dev_password}
+      # Enables real SSE-S3 locally so AWS_S3_DISABLE_SSE=false works in dev too.
+      # In prod, use your S3 provider's SSE / KMS (or back up this key securely).
+      MINIO_KMS_SECRET_KEY: ${MINIO_KMS_SECRET_KEY:-sprout-saga-dev:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio-init:
+    image: quay.io/minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-minioadmin_dev_password}
+    entrypoint: >
+      /bin/sh -c '
+      mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
+      for b in convex-files convex-modules convex-exports convex-snapshot-imports convex-search; do
+        mc mb --ignore-existing local/$$b;
+      done
+      '
+    restart: "no"
+
+  convex-backend:
+    image: ghcr.io/get-convex/convex-backend:latest
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    ports:
+      - "${CONVEX_PORT:-3210}:3210"
+      - "${CONVEX_SITE_PORT:-3211}:3211"
+    environment:
+      INSTANCE_NAME: ${CONVEX_INSTANCE_NAME:-convex-self-hosted}
+      INSTANCE_SECRET: ${CONVEX_INSTANCE_SECRET:-4361726e697461732c206c69746572616c6c79206d65616e696e6720226c6974}
+      CONVEX_CLOUD_ORIGIN: ${CONVEX_CLOUD_ORIGIN:-http://localhost:3210}
+      CONVEX_SITE_ORIGIN: ${CONVEX_SITE_ORIGIN:-http://localhost:3211}
+      # Convex appends the DB name itself from INSTANCE_NAME — omit /dbname here.
+      POSTGRES_URL: postgresql://${POSTGRES_USER:-convex}:${POSTGRES_PASSWORD:-convex_dev_password}@postgres:5432
+      DO_NOT_REQUIRE_SSL: ${POSTGRES_DO_NOT_REQUIRE_SSL:-1}
+      # S3-compatible object storage with Server-Side Encryption (SSE)
+      AWS_REGION: ${S3_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-minioadmin}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-minioadmin_dev_password}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://minio:9000}
+      AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-true}
+      AWS_S3_DISABLE_SSE: ${AWS_S3_DISABLE_SSE:-false}
+      S3_STORAGE_FILES_BUCKET: ${S3_STORAGE_FILES_BUCKET:-convex-files}
+      S3_STORAGE_MODULES_BUCKET: ${S3_STORAGE_MODULES_BUCKET:-convex-modules}
+      S3_STORAGE_EXPORTS_BUCKET: ${S3_STORAGE_EXPORTS_BUCKET:-convex-exports}
+      S3_STORAGE_SNAPSHOT_IMPORTS_BUCKET: ${S3_STORAGE_SNAPSHOT_IMPORTS_BUCKET:-convex-snapshot-imports}
+      S3_STORAGE_SEARCH_BUCKET: ${S3_STORAGE_SEARCH_BUCKET:-convex-search}
+    volumes:
+      - convex-data:/convex/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3210/version"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  convex-dashboard:
+    image: ghcr.io/get-convex/convex-dashboard:latest
+    depends_on:
+      convex-backend:
+        condition: service_healthy
+    ports:
+      - "${CONVEX_DASHBOARD_PORT:-6791}:6791"
+    environment:
+      NEXT_PUBLIC_DEPLOYMENT_URL: ${CONVEX_CLOUD_ORIGIN:-http://localhost:3210}
+
   app:
     build: ./app
-    working_dir: /app
+    working_dir: /workspace/app
     volumes:
-      - ./app:/app
-      - flutter-pub-cache:/root/.pub-cache
+      - .:/workspace
+      - app-node-modules:/workspace/app/node_modules
     ports:
-      - "8080:8080"
+      - "${APP_PORT:-5173}:5173"
+    environment:
+      VITE_CONVEX_URL: ${CONVEX_CLOUD_ORIGIN:-http://localhost:3210}
     tty: true
     stdin_open: true
     command: sleep infinity
@@ -23,6 +131,9 @@ services:
     command: sleep infinity
 
 volumes:
-  flutter-pub-cache:
+  postgres-data:
+  minio-data:
+  convex-data:
+  app-node-modules:
   backend-node-modules:
   convex-global-config:

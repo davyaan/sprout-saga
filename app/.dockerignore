@@ -1,5 +1,6 @@
-.dart_tool/
-.pub-cache/
+node_modules/
+dist/
+dev-dist/
 build/
-.flutter-plugins
-.flutter-plugins-dependencies
+.env
+.env.local

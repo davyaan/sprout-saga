@@ -2,7 +2,7 @@
 
 *(working title — subject to change)*
 
-A mobile app for iOS and Android that tracks a baby's growth — from pregnancy through the newborn stage — as an RPG-style character progress tree. Instead of a plain baby log, milestones unlock like skill trees, growth stats read like a character sheet, and caregivers earn their own badges for the (many) unglamorous jobs of early parenthood.
+A web app (React PWA, with mobile apps planned for the future) that tracks a baby's growth — from pregnancy through childhood — as an RPG-style character progress tree. Instead of a plain baby log, milestones unlock like skill trees, growth stats read like a character sheet, and caregivers earn their own badges for the (many) unglamorous jobs of early parenthood.
 
 ## Concept
 
@@ -20,9 +20,11 @@ A mobile app for iOS and Android that tracks a baby's growth — from pregnancy 
 
 ## Stack
 
-- **Frontend:** Flutter (single codebase for iOS + Android)
-- **Backend:** [Convex](https://www.convex.dev/) (TypeScript) — handles the database, realtime sync between caregivers, serverless functions, and scheduled jobs (used to drive reminder/badge notifications)
-  - No separate server layer. Convex's function runtime is a V8-isolate environment similar to Cloudflare Workers (not literally Deno, though npm packages compatible with Deno/browser environments generally work); a Node.js runtime is available per-action via `"use node"` for anything needing Node-specific APIs.
+- **Frontend:** React + Vite + TypeScript PWA (mobile-first web app; native mobile apps planned later via Capacitor or React Native)
+- **Backend:** Self-hosted [Convex](https://www.convex.dev/) (TypeScript) — handles realtime sync between caregivers, serverless functions, scheduled jobs, and self-hosted `@convex-dev/auth`
+  - **Database:** PostgreSQL 17
+  - **File storage:** S3-compatible object storage with Server-Side Encryption (SSE); MinIO in local Docker dev
+  - No separate server layer. Convex's function runtime is a V8-isolate environment; a Node.js runtime is available per-action via `"use node"` for anything needing Node-specific APIs.
 
 ## Status
 

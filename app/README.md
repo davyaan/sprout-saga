@@ -1,17 +1,17 @@
-# app
+# Sprout Saga — React PWA Frontend
 
-A new Flutter project.
+React + Vite + TypeScript Progressive Web App backed by self-hosted Convex (see [ADR-0006](../docs/adr/0006-react-pwa-and-self-hosted-convex.md)).
 
-## Getting Started
+## Development
 
-This project is a starting point for a Flutter application.
+```bash
+cp .env.example .env.local   # set VITE_CONVEX_URL=http://localhost:3210
+npm install
+npm run dev
+```
 
-A few resources to get you started if this is your first Flutter project:
+Or run everything (Postgres 17, MinIO S3, self-hosted Convex, Dashboard, React PWA) via `docker compose up` from the repo root.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Convex bindings
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+`tsconfig.app.json` and `vite.config.ts` map `@convex/*` to `../backend/convex/*`, so once `npx convex dev` / `npx convex codegen` has generated `backend/convex/_generated/api.ts`, import typed references directly from `@convex/_generated/api`.
