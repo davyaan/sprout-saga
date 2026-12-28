@@ -1,6 +1,6 @@
-# Sprout Saga — Domain Context
+# minipoCH — Domain Context
 
-Ubiquitous language for Sprout Saga. Use these terms in code, issues, and UI copy; avoid the listed synonyms.
+Ubiquitous language for minipoCH. Use these terms in code, issues, and UI copy; avoid the listed synonyms.
 
 ## People & access
 
@@ -53,6 +53,13 @@ Ubiquitous language for Sprout Saga. Use these terms in code, issues, and UI cop
 - **Rewind** — viewing a character as of a past date, the **Rewind date**. One shared cursor across views: the Character sheet, Skill tree and Saga all show their state as of that date, and switching views keeps it. Before Sprout, the Character sheet shows the Pregnancy and the Skill tree is not yet sprouted. Bounded by the first Prologue entry (or birth, for a Child created directly) and today.
   - _Avoid_: time travel, flashback (too close to Memory), history (the Change log).
 - **Change log** — append-only record of profile edits (field, old → new, by whom, when).
+
+## Caregiver logging & badges
+
+- **Caregiver action** — a point-in-time care event logged by a Caregiver about a Child (of one **Action kind**), attributed to their Membership. Lives in its own quick-log feed, never in the Saga. Backdated more than 7 days counts as Backfilled.
+- **Action kind** — one entry of a fixed catalogue in code, which will grow: diaper, feed, bath, medicine.
+- **Badge** — a personal, sticky recognition earned by a Membership for non-backfilled Caregiver activity (Caregiver actions, Measurements, Milestone unlocks, participation). Counted Family-wide across all Children, dated for Rewind, and never revoked once earned. Either a **tiered track** (visible with progress to the holder) or a **standalone** Badge (mostly hidden until unlocked). Others with `badge.view` see earned Badges only — never counts, progress, or rankings.
+  - _Avoid_: achievement (use Badge), trophy, leaderboard, streak (participation uses cumulative active days).
 
 ## Onboarding
 
