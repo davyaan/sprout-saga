@@ -1,6 +1,6 @@
-# minipoCH — Domain Context
+# minipo.ch — Domain Context
 
-Ubiquitous language for minipoCH. Use these terms in code, issues, and UI copy; avoid the listed synonyms.
+Ubiquitous language for minipo.ch. Use these terms in code, issues, and UI copy; avoid the listed synonyms.
 
 ## People & access
 

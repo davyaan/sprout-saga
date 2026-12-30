@@ -10,8 +10,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg", "icons/icon-192.png", "icons/icon-512.png"],
       manifest: {
-        name: "Sprout Saga",
-        short_name: "Sprout Saga",
+        name: "minipo.ch",
+        short_name: "minipo.ch",
         description:
           "Track your child's growth as an RPG-style character sheet and skill tree.",
         theme_color: "#6FCF97",

@@ -1,6 +1,4 @@
-# Sprout Saga
-
-*(working title — subject to change)*
+# minipo.ch
 
 A web app (React PWA, with mobile apps planned for the future) that tracks a baby's growth — from pregnancy through childhood — as an RPG-style character progress tree. Instead of a plain baby log, milestones unlock like skill trees, growth stats read like a character sheet, and caregivers earn their own badges for the (many) unglamorous jobs of early parenthood.
 

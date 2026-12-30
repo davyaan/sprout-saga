@@ -36,7 +36,7 @@ export default function App({ convexConfigured }: AppProps) {
             height={28}
             className="pixel-art"
           />
-          <h1>minipoCH</h1>
+          <h1>minipo.ch</h1>
         </Link>
         {convexConfigured && (
           <Authenticated>

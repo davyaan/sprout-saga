@@ -1,4 +1,4 @@
-# Sprout Saga — Agent Instructions
+# minipo.ch — Agent Instructions
 
 ## Agent skills
 

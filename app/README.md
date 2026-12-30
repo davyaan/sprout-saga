@@ -1,4 +1,4 @@
-# Sprout Saga — React PWA Frontend
+# minipo.ch — React PWA Frontend
 
 React + Vite + TypeScript Progressive Web App backed by self-hosted Convex (see [ADR-0006](../docs/adr/0006-react-pwa-and-self-hosted-convex.md)).
 
