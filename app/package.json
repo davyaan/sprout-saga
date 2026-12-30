@@ -1,5 +1,5 @@
 {
-  "name": "sprout-saga-app",
+  "name": "minipoch-app",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -10,7 +10,8 @@
     "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
-    "convex": "^1.43.0",
+    "@convex-dev/auth": "^2.1.0",
+    "convex": "^1.48.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.0"

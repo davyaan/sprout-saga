@@ -1,7 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { ConvexProvider, ConvexReactClient } from "convex/react";
+import { ConvexReactClient } from "convex/react";
+import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { BrowserRouter } from "react-router-dom";
+import { api } from "@convex/_generated/api";
 import App from "./App";
 import "./index.css";
 
@@ -12,9 +14,16 @@ const rootTree = (
   <StrictMode>
     <BrowserRouter>
       {convex ? (
-        <ConvexProvider client={convex}>
+        <ConvexAuthProvider
+          client={convex}
+          api={{
+            refreshSession: api.auth.refreshSession,
+            signOut: api.auth.signOut,
+            isAuthenticated: api.auth.isAuthenticated,
+          }}
+        >
           <App convexConfigured />
-        </ConvexProvider>
+        </ConvexAuthProvider>
       ) : (
         <App convexConfigured={false} />
       )}
