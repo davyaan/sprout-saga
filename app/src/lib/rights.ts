@@ -17,36 +17,40 @@ export type GrantableRight =
 
 export const GRANTABLE_RIGHT_GROUPS: ReadonlyArray<{
   label: string;
-  rights: ReadonlyArray<{ key: GrantableRight; label: string }>;
+  labelFr: string;
+  rights: ReadonlyArray<{ key: GrantableRight; label: string; labelFr: string }>;
 }> = [
   {
     label: "View",
+    labelFr: "Lecture",
     rights: [
-      { key: "child.view", label: "View Children" },
-      { key: "profile.view", label: "View Character sheet profile" },
-      { key: "pregnancy.view", label: "View Pregnancy / Prologue" },
-      { key: "memory.view", label: "View Memories" },
-      { key: "measurement.view", label: "View Measurements" },
-      { key: "unlock.view", label: "View Milestone Unlocks" },
-      { key: "action.view", label: "View others' Caregiver actions" },
-      { key: "badge.view", label: "View others' Badges" },
-      { key: "history.view", label: "View Change log" },
+      { key: "child.view", label: "View Children", labelFr: "Voir les enfants" },
+      { key: "profile.view", label: "View Character sheet profile", labelFr: "Voir le profil de la fiche" },
+      { key: "pregnancy.view", label: "View Pregnancy / Prologue", labelFr: "Voir la grossesse et le Prologue" },
+      { key: "memory.view", label: "View Memories", labelFr: "Voir les souvenirs" },
+      { key: "measurement.view", label: "View Measurements", labelFr: "Voir les mesures" },
+      { key: "unlock.view", label: "View Milestone Unlocks", labelFr: "Voir les jalons débloqués" },
+      { key: "action.view", label: "View others' Caregiver actions", labelFr: "Voir les soins notés par les proches" },
+      { key: "badge.view", label: "View others' Badges", labelFr: "Voir les Badges des proches" },
+      { key: "history.view", label: "View Change log", labelFr: "Voir le journal des modifications" },
     ],
   },
   {
     label: "Add",
+    labelFr: "Ajout",
     rights: [
-      { key: "memory.add", label: "Add Memories" },
-      { key: "measurement.add", label: "Add Measurements" },
-      { key: "unlock.add", label: "Unlock Milestones" },
-      { key: "action.log", label: "Log Caregiver actions" },
+      { key: "memory.add", label: "Add Memories", labelFr: "Ajouter des souvenirs" },
+      { key: "measurement.add", label: "Add Measurements", labelFr: "Noter des mesures" },
+      { key: "unlock.add", label: "Unlock Milestones", labelFr: "Débloquer des jalons" },
+      { key: "action.log", label: "Log Caregiver actions", labelFr: "Noter des soins quotidiens" },
     ],
   },
   {
     label: "Delegated",
+    labelFr: "Délégation",
     rights: [
-      { key: "entries.moderate", label: "Moderate others' entries" },
-      { key: "members.invite", label: "Invite members (subset only)" },
+      { key: "entries.moderate", label: "Moderate others' entries", labelFr: "Modérer les entrées des proches" },
+      { key: "members.invite", label: "Invite members (subset only)", labelFr: "Inviter des proches (dans ses propres droits)" },
     ],
   },
 ];
