@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { t } from "../catalogs";
 import {
   daysBetween,
@@ -303,17 +303,69 @@ export function SagaMemoryComposer({
   const [draftPdfs, setDraftPdfs] = useState<DraftPdfItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [extractingVideo, setExtractingVideo] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const titleId = useId();
+  const inputTitleId = useId();
+  const inputDateId = useId();
+  const inputNoteId = useId();
+  const inputTagId = useId();
 
   const isPrologue =
     derived.activeEntity.kind === "pregnancy" || derived.isPreSproutRewind;
 
+  const isDirty =
+    title.trim().length > 0 ||
+    note.trim().length > 0 ||
+    pickedPhotos.length > 0 ||
+    draftVideos.length > 0 ||
+    draftPdfs.length > 0;
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) {
+      dialog.showModal();
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    function handleClose() {
+      if (!dialog?.open) {
+        onCloseRef.current();
+      }
+    }
+    // Light-dismiss on backdrop click only when form is empty/pristine
+    let pressedOutside = false;
+    function isOutside(e: PointerEvent) {
+      if (!dialog) return false;
+      const r = dialog.getBoundingClientRect();
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
+    }
+    function onPointerDown(e: PointerEvent) {
+      pressedOutside = isOutside(e);
+    }
+    function onPointerUp(e: PointerEvent) {
+      if (pressedOutside && isOutside(e) && !isDirtyRef.current) {
+        dialog?.close();
+      }
+      pressedOutside = false;
+    }
+    dialog.addEventListener("close", handleClose);
+    dialog.addEventListener("pointerdown", onPointerDown);
+    dialog.addEventListener("pointerup", onPointerUp);
+    return () => {
+      dialog.removeEventListener("close", handleClose);
+      dialog.removeEventListener("pointerdown", onPointerDown);
+      dialog.removeEventListener("pointerup", onPointerUp);
+      if (dialog.open) dialog.close();
+    };
+  }, []);
 
   const existingFamilyTags = Array.from(
     new Set(
@@ -440,14 +492,11 @@ export function SagaMemoryComposer({
     pickedPhotos.length + draftVideos.length + draftPdfs.length;
 
   return (
-    <div
-      className="mc-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="mc-dialog-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <dialog
+      ref={dialogRef}
+      className="mc-dialog"
+      aria-labelledby={titleId}
+      {...({ closedby: "closerequest" } as Record<string, string>)}
     >
       <form
         className="mc-sheet"
@@ -498,19 +547,19 @@ export function SagaMemoryComposer({
                 : selectedCircleIds,
             isPrologue: derived.activeEntity.kind === "pregnancy",
           });
-          onClose();
+          dialogRef.current?.close();
         }}
       >
         <header className="mc-head">
           <div>
-            <h2 id="mc-dialog-title" className="v2-h2">
+            <h1 id={titleId} className="v2-h2">
               {fr ? "Nouveau souvenir" : "New memory"}
-            </h2>
+            </h1>
           </div>
           <button
             type="button"
             className="v2-btn-ghost"
-            onClick={onClose}
+            onClick={() => dialogRef.current?.close()}
             aria-label={fr ? "Fermer" : "Close"}
           >
             <UiIcon name="close" size={18} />
@@ -520,9 +569,10 @@ export function SagaMemoryComposer({
         <div className="mc-body">
           {/* Title + Date */}
           <div className="mc-title-row">
-            <label className="v2-field" style={{ flex: "1 1 260px" }}>
-              <span>{fr ? "Titre" : "Title"}</span>
+            <div className="v2-field mc-field-title">
+              <label htmlFor={inputTitleId}>{fr ? "Titre" : "Title"}</label>
               <input
+                id={inputTitleId}
                 type="text"
                 required
                 autoFocus
@@ -533,23 +583,27 @@ export function SagaMemoryComposer({
                   fr ? "Ex. Dimanche au bord du lac" : "e.g. Sunday by the lake"
                 }
               />
-            </label>
-            <label className="v2-field" style={{ flex: "0 1 168px" }}>
-              <span>Date</span>
+            </div>
+            <div className="v2-field mc-field-date">
+              <label htmlFor={inputDateId}>Date</label>
               <input
+                id={inputDateId}
                 type="date"
                 className="v2-input v2-mono"
                 max={PROTOTYPE_TODAY}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
               />
-            </label>
+            </div>
           </div>
 
           {/* Story */}
-          <label className="v2-field">
-            <span>{fr ? "Récit (optionnel)" : "Story (optional)"}</span>
+          <div className="v2-field">
+            <label htmlFor={inputNoteId}>
+              {fr ? "Récit (optionnel)" : "Story (optional)"}
+            </label>
             <textarea
+              id={inputNoteId}
               className="v2-textarea"
               style={{ minHeight: 74 }}
               value={note}
@@ -560,7 +614,7 @@ export function SagaMemoryComposer({
                   : "A few lines to remember..."
               }
             />
-          </label>
+          </div>
 
           {/* Unified Media Dropzone (Photos + Videos + PDFs) */}
           <div className="mc-section">
@@ -673,7 +727,8 @@ export function SagaMemoryComposer({
                     <div className="mc-video-preview">
                       <img src={activeFrame?.url} alt={vid.label} />
                       <span className="sg-video-duration-pill v2-mono">
-                        ▶ {vid.duration}
+                        <UiIcon name="play" size={9} />
+                        <span>{vid.duration}</span>
                       </span>
                     </div>
                     <div className="mc-video-info">
@@ -759,9 +814,9 @@ export function SagaMemoryComposer({
 
           {/* Inline Token-Input Tags */}
           <div className="mc-section">
-            <span className="mc-label">
+            <label htmlFor={inputTagId} className="mc-label">
               {fr ? "Tags (optionnel)" : "Tags (optional)"}
-            </span>
+            </label>
             <div className="mc-tag-box">
               {tags.map((tg) => (
                 <button
@@ -777,9 +832,9 @@ export function SagaMemoryComposer({
                 </button>
               ))}
               <input
+                id={inputTagId}
                 type="text"
                 className="sf-v3-input"
-                aria-label={fr ? "Ajouter un tag" : "Add a tag"}
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -866,7 +921,11 @@ export function SagaMemoryComposer({
         </div>
 
         <footer className="mc-foot">
-          <button type="button" className="v2-btn-secondary" onClick={onClose}>
+          <button
+            type="button"
+            className="v2-btn-secondary"
+            onClick={() => dialogRef.current?.close()}
+          >
             {fr ? "Annuler" : "Cancel"}
           </button>
           <button
@@ -878,7 +937,7 @@ export function SagaMemoryComposer({
           </button>
         </footer>
       </form>
-    </div>
+    </dialog>
   );
 }
 
@@ -913,14 +972,26 @@ export function SagaPhotoLightbox({
   const fr = locale === "fr";
   const [playing, setPlaying] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const activeThumbRef = useRef<HTMLButtonElement | null>(null);
 
   const currentItem = lightbox ? lightbox.items[lightbox.index] : null;
   const totalSec = parseDurationSeconds(currentItem?.duration);
+  const isOpen = Boolean(lightbox && currentItem);
 
   useEffect(() => {
     setPlaying(false);
     setElapsed(0);
   }, [lightbox?.index, lightbox?.entryTitle]);
+
+  useEffect(() => {
+    activeThumbRef.current?.scrollIntoView({
+      behavior: "smooth",
+      inline: "center",
+      block: "nearest",
+    });
+  }, [lightbox?.index]);
 
   useEffect(() => {
     if (!playing || currentItem?.kind !== "video") return;
@@ -937,9 +1008,66 @@ export function SagaPhotoLightbox({
   }, [playing, currentItem?.kind, totalSec]);
 
   useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (isOpen) {
+      if (!dialog.open) dialog.showModal();
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [isOpen]);
+
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    function handleClose() {
+      if (!dialog?.open) {
+        onCloseRef.current();
+      }
+    }
+    dialog.addEventListener("close", handleClose);
+
+    // Fallback for browsers without native <dialog closedby="any"> (e.g. Safari)
+    const supportsClosedBy = "closedBy" in HTMLDialogElement.prototype;
+    let pressedOutside = false;
+    function isOutside(e: PointerEvent) {
+      if (!dialog) return false;
+      const r = dialog.getBoundingClientRect();
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
+    }
+    function onPointerDown(e: PointerEvent) {
+      pressedOutside = isOutside(e);
+    }
+    function onPointerUp(e: PointerEvent) {
+      if (pressedOutside && isOutside(e)) {
+        dialog?.close();
+      }
+      pressedOutside = false;
+    }
+    if (!supportsClosedBy) {
+      dialog.addEventListener("pointerdown", onPointerDown);
+      dialog.addEventListener("pointerup", onPointerUp);
+    }
+    return () => {
+      dialog.removeEventListener("close", handleClose);
+      if (!supportsClosedBy) {
+        dialog.removeEventListener("pointerdown", onPointerDown);
+        dialog.removeEventListener("pointerup", onPointerUp);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (!lightbox) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
       if (e.key === "ArrowRight") {
         onChange({
           ...lightbox!,
@@ -957,170 +1085,200 @@ export function SagaPhotoLightbox({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [lightbox, onChange, onClose]);
-
-  if (!lightbox || !currentItem) return null;
+  }, [lightbox, onChange]);
 
   const pct = Math.min(100, (elapsed / totalSec) * 100);
 
+  function goPrev() {
+    if (!lightbox || lightbox.items.length <= 1) return;
+    onChange({
+      ...lightbox,
+      index: (lightbox.index - 1 + lightbox.items.length) % lightbox.items.length,
+    });
+  }
+
+  function goNext() {
+    if (!lightbox || lightbox.items.length <= 1) return;
+    onChange({
+      ...lightbox,
+      index: (lightbox.index + 1) % lightbox.items.length,
+    });
+  }
+
   return (
-    <div
-      className="v2-lightbox"
-      role="dialog"
-      aria-modal="true"
-      aria-label={lightbox.entryTitle}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <dialog
+      ref={dialogRef}
+      className="v2-lightbox-dialog"
+      aria-label={lightbox?.entryTitle ?? (fr ? "Visionneuse" : "Gallery viewer")}
+      {...({ closedby: "any" } as Record<string, string>)}
     >
-      <div className="v2-lightbox-top">
-        <div>
-          <strong>{lightbox.entryTitle}</strong>
-          <span
-            className="v2-mono"
-            style={{ display: "block", fontSize: "0.78rem", color: "#cbd5e1" }}
-          >
-            {lightbox.entryDate}
-            {lightbox.authorLabel ? ` · ${lightbox.authorLabel}` : ""} ·{" "}
-            {lightbox.index + 1} / {lightbox.items.length}
-            {currentItem.kind === "video" && currentItem.duration
-              ? ` · ${fr ? "Vidéo" : "Video"} ${currentItem.duration}`
-              : ""}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="v2-btn-secondary"
-          onClick={onClose}
-          aria-label={fr ? "Fermer la visionneuse" : "Close gallery"}
-        >
-          <UiIcon name="close" size={18} />
-        </button>
-      </div>
-
-      <div className="v2-lightbox-stage">
-        {lightbox.items.length > 1 && (
-          <button
-            type="button"
-            className="v2-btn-secondary"
-            aria-label={fr ? "Média précédent" : "Previous media"}
-            onClick={() =>
-              onChange({
-                ...lightbox,
-                index:
-                  (lightbox.index - 1 + lightbox.items.length) %
-                  lightbox.items.length,
-              })
-            }
-          >
-            <UiIcon name="chevron-left" size={20} />
-          </button>
-        )}
-
-        {currentItem.kind === "video" ? (
-          <div className="v2-lightbox-video-stage">
-            <img
-              className={`v2-lightbox-img ${playing ? "is-playing-preview" : ""}`}
-              src={currentItem.url}
-              alt={t(currentItem.alt, locale)}
-              onClick={() => setPlaying((p) => !p)}
-            />
-            {!playing && (
-              <button
-                type="button"
-                className="v2-video-play-center"
-                onClick={() => setPlaying(true)}
-                aria-label={fr ? "Lire l'aperçu vidéo" : "Play video preview"}
+      {lightbox && currentItem && (
+        <div className="v2-lightbox">
+          <div className="v2-lightbox-top">
+            <div className="v2-lightbox-meta">
+              <strong className="v2-lightbox-title">{lightbox.entryTitle}</strong>
+              <span
+                className="v2-mono"
+                style={{ display: "block", fontSize: "0.78rem", color: "#cbd5e1" }}
               >
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M8 5.5v13l10.5-6.5L8 5.5z" />
-                </svg>
-              </button>
-            )}
-            <div className="v2-video-controls">
-              <button
-                type="button"
-                className="v2-video-ctl-btn"
-                onClick={() => setPlaying((p) => !p)}
-                aria-label={playing ? (fr ? "Pause" : "Pause") : (fr ? "Lecture" : "Play")}
-              >
-                {playing ? (
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                    <rect x="3" y="2.5" width="3.5" height="11" rx="1" />
-                    <rect x="9.5" y="2.5" width="3.5" height="11" rx="1" />
-                  </svg>
-                ) : (
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                    <path d="M4 2.5v11l9-5.5L4 2.5z" />
-                  </svg>
-                )}
-              </button>
-              <div className="v2-video-scrub" aria-hidden="true">
-                <div className="v2-video-scrub-fill" style={{ width: `${pct}%` }} />
-              </div>
-              <span className="v2-mono v2-video-time">
-                {formatSeconds(elapsed)} / {currentItem.duration ?? formatSeconds(totalSec)}
+                {lightbox.entryDate}
+                {lightbox.authorLabel ? ` · ${lightbox.authorLabel}` : ""} ·{" "}
+                {lightbox.index + 1} / {lightbox.items.length}
+                {currentItem.kind === "video" && currentItem.duration
+                  ? ` · ${fr ? "Vidéo" : "Video"} ${currentItem.duration}`
+                  : ""}
               </span>
             </div>
-          </div>
-        ) : (
-          <img
-            className="v2-lightbox-img"
-            src={currentItem.url}
-            alt={t(currentItem.alt, locale)}
-          />
-        )}
-
-        {lightbox.items.length > 1 && (
-          <button
-            type="button"
-            className="v2-btn-secondary"
-            aria-label={fr ? "Média suivant" : "Next media"}
-            onClick={() =>
-              onChange({
-                ...lightbox,
-                index: (lightbox.index + 1) % lightbox.items.length,
-              })
-            }
-          >
-            <UiIcon name="chevron-right" size={20} />
-          </button>
-        )}
-      </div>
-
-      {currentItem.caption && (
-        <p className="v2-lightbox-foot">
-          {t(currentItem.caption, locale)}
-        </p>
-      )}
-
-      {lightbox.items.length > 1 && (
-        <div
-          className="v2-lightbox-thumbs"
-          role="tablist"
-          aria-label={fr ? "Miniatures de l'album" : "Album thumbnails"}
-        >
-          {lightbox.items.map((item, idx) => (
             <button
-              key={item.id}
               type="button"
-              role="tab"
-              aria-selected={idx === lightbox.index}
-              className={`v2-lightbox-thumb ${idx === lightbox.index ? "is-active" : ""}`}
-              onClick={() => onChange({ ...lightbox, index: idx })}
-              aria-label={`${idx + 1} / ${lightbox.items.length}`}
+              className="v2-btn-secondary v2-lightbox-close"
+              onClick={() => dialogRef.current?.close()}
+              aria-label={fr ? "Fermer la visionneuse" : "Close gallery"}
             >
-              <img src={item.url} alt="" />
-              {item.kind === "video" && (
-                <span className="v2-thumb-vid-badge v2-mono" aria-hidden="true">
-                  ▶
-                </span>
-              )}
+              <UiIcon name="close" size={18} />
             </button>
-          ))}
+          </div>
+
+          <div
+            className="v2-lightbox-stage"
+            onPointerDown={(e) => {
+              if (lightbox.items.length <= 1) return;
+              if ((e.target as HTMLElement).closest("button")) return;
+              swipeStartRef.current = { x: e.clientX, y: e.clientY };
+            }}
+            onPointerUp={(e) => {
+              const start = swipeStartRef.current;
+              swipeStartRef.current = null;
+              if (!start) return;
+              const dx = e.clientX - start.x;
+              const dy = e.clientY - start.y;
+              if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                if (dx < 0) goNext();
+                else goPrev();
+              }
+            }}
+            onPointerCancel={() => {
+              swipeStartRef.current = null;
+            }}
+          >
+            {lightbox.items.length > 1 && (
+              <button
+                type="button"
+                className="v2-lightbox-nav is-prev"
+                aria-label={fr ? "Média précédent" : "Previous media"}
+                onClick={goPrev}
+              >
+                <UiIcon name="chevron-left" size={20} />
+              </button>
+            )}
+
+            {currentItem.kind === "video" ? (
+              <div className="v2-lightbox-video-stage">
+                <img
+                  className={`v2-lightbox-img ${playing ? "is-playing-preview" : ""}`}
+                  src={currentItem.url}
+                  alt={t(currentItem.alt, locale)}
+                  onClick={() => setPlaying((p) => !p)}
+                />
+                {!playing && (
+                  <button
+                    type="button"
+                    className="v2-video-play-center"
+                    onClick={() => setPlaying(true)}
+                    aria-label={fr ? "Lire l'aperçu vidéo" : "Play video preview"}
+                  >
+                    <UiIcon name="play" size={24} />
+                  </button>
+                )}
+                <div className="v2-video-controls">
+                  <button
+                    type="button"
+                    className="v2-video-ctl-btn"
+                    onClick={() => setPlaying((p) => !p)}
+                    aria-label={
+                      playing ? (fr ? "Pause" : "Pause") : fr ? "Lecture" : "Play"
+                    }
+                  >
+                    {playing ? (
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 16 16"
+                        fill="currentColor"
+                        aria-hidden="true"
+                      >
+                        <rect x="3" y="2.5" width="3.5" height="11" rx="1" />
+                        <rect x="9.5" y="2.5" width="3.5" height="11" rx="1" />
+                      </svg>
+                    ) : (
+                      <UiIcon name="play" size={14} />
+                    )}
+                  </button>
+                  <div className="v2-video-scrub" aria-hidden="true">
+                    <div
+                      className="v2-video-scrub-fill"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <span className="v2-mono v2-video-time">
+                    {formatSeconds(elapsed)} /{" "}
+                    {currentItem.duration ?? formatSeconds(totalSec)}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <img
+                className="v2-lightbox-img"
+                src={currentItem.url}
+                alt={t(currentItem.alt, locale)}
+              />
+            )}
+
+            {lightbox.items.length > 1 && (
+              <button
+                type="button"
+                className="v2-lightbox-nav is-next"
+                aria-label={fr ? "Média suivant" : "Next media"}
+                onClick={goNext}
+              >
+                <UiIcon name="chevron-right" size={20} />
+              </button>
+            )}
+          </div>
+
+          {currentItem.caption && (
+            <p className="v2-lightbox-foot">{t(currentItem.caption, locale)}</p>
+          )}
+
+          {lightbox.items.length > 1 && (
+            <div
+              className="v2-lightbox-thumbs"
+              role="group"
+              aria-label={fr ? "Miniatures de l'album" : "Album thumbnails"}
+            >
+              {lightbox.items.map((item, idx) => (
+                <button
+                  key={item.id}
+                  ref={idx === lightbox.index ? activeThumbRef : null}
+                  type="button"
+                  aria-pressed={idx === lightbox.index}
+                  className={`v2-lightbox-thumb ${idx === lightbox.index ? "is-active" : ""}`}
+                  onClick={() => onChange({ ...lightbox, index: idx })}
+                  aria-label={`${idx + 1} / ${lightbox.items.length}`}
+                >
+                  <img src={item.url} alt="" width={54} height={42} loading="lazy" />
+                  {item.kind === "video" && (
+                    <span className="v2-thumb-vid-badge" aria-hidden="true">
+                      <UiIcon name="play" size={9} />
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
-    </div>
+    </dialog>
   );
 }
 

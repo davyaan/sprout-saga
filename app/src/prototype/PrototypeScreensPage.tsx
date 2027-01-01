@@ -159,6 +159,56 @@ export function PrototypeScreensPage() {
     themePref === "auto" ? autoResolved : themePref;
 
   useEffect(() => {
+    const root = document.documentElement;
+    const prevScheme = root.style.colorScheme;
+    const prevThemeAttr = root.dataset.v2Theme;
+    const prevLang = root.lang;
+    const prevTitle = document.title;
+
+    root.style.colorScheme = resolvedTheme;
+    root.dataset.v2Theme = resolvedTheme;
+    root.lang = locale;
+
+    const screenTitles: Record<ScreenKey, { fr: string; en: string }> = {
+      saga: { fr: "Saga", en: "Saga" },
+      tree: { fr: "Constellations", en: "Constellations" },
+      sheet: { fr: "Fiche", en: "Character sheet" },
+      care: { fr: "Soins & Badges", en: "Care & Badges" },
+      catchup: { fr: "Rattrapage", en: "Catch-up" },
+      prologue: { fr: "Prologue", en: "Prologue" },
+      inbox: { fr: "Boîte de réception", en: "Inbox" },
+      settings: { fr: "Paramètres", en: "Settings" },
+      invites: { fr: "Invitations", en: "Invites" },
+      admin: { fr: "Administration", en: "Administration" },
+      family: { fr: "Administration", en: "Administration" },
+    };
+    document.title = `${screenTitles[screen][locale]} — minipo.ch`;
+
+    const themeColor = resolvedTheme === "dark" ? "#121b2d" : "#ffffff";
+    let dynamicMeta = document.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"][data-v2-dynamic="true"]',
+    );
+    if (!dynamicMeta) {
+      dynamicMeta = document.createElement("meta");
+      dynamicMeta.name = "theme-color";
+      dynamicMeta.dataset.v2Dynamic = "true";
+      document.head.appendChild(dynamicMeta);
+    }
+    dynamicMeta.content = themeColor;
+
+    return () => {
+      root.style.colorScheme = prevScheme;
+      if (prevThemeAttr === undefined) {
+        delete root.dataset.v2Theme;
+      } else {
+        root.dataset.v2Theme = prevThemeAttr;
+      }
+      root.lang = prevLang;
+      document.title = prevTitle;
+    };
+  }, [resolvedTheme, locale, screen]);
+
+  useEffect(() => {
     document.documentElement.dataset.protoTheme = resolvedTheme;
     return () => {
       delete document.documentElement.dataset.protoTheme;
@@ -356,6 +406,7 @@ export function PrototypeScreensPage() {
         setToast(null);
       },
     });
+    return newId;
   }
 
   const actions: PrototypeActions = {
@@ -373,10 +424,32 @@ export function PrototypeScreensPage() {
 
     logQuickCare(kind) {
       const defaults = getQuickCareDefaults(kind);
-      logCareActionInternal({ kind, ...defaults });
+      return logCareActionInternal({ kind, ...defaults });
     },
 
     logCareAction: logCareActionInternal,
+
+    updateCareAction(id, patch) {
+      setStore((prev) => ({
+        ...prev,
+        careActions: prev.careActions.map((a) => {
+          if (a.id !== id) return a;
+          const nextDate = patch.localDate ?? a.localDate;
+          const nextHour = patch.localHour ?? a.localHour;
+          return {
+            ...a,
+            ...patch,
+            localDate: nextDate,
+            localHour: nextHour,
+            occurredAtIso: `${nextDate}T${String(nextHour).padStart(2, "0")}:15:00Z`,
+          };
+        }),
+      }));
+      showToast({
+        tone: "success",
+        message: locale === "fr" ? "Soin mis à jour." : "Care entry updated.",
+      });
+    },
 
     softDeleteCareAction(id) {
       const target = store.careActions.find((a) => a.id === id);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { UiIcon } from "../PrototypeArt";
 import type { Locale, SagaDefaultView, SagaFilterKind } from "../types";
 
@@ -110,25 +110,54 @@ export function SagaSearchFilterBar({
 }: SagaSearchFilterBarProps) {
   const fr = locale === "fr";
   const [popOpen, setPopOpen] = useState(false);
+  const popoverId = useId();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const popRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!popOpen) return;
-    function onDoc(e: MouseEvent) {
-      if (popRef.current && !popRef.current.contains(e.target as Node)) {
-        setPopOpen(false);
+    const pop = popRef.current;
+    if (!pop) return;
+    function onToggle(e: Event) {
+      const ev = e as ToggleEvent;
+      setPopOpen(ev.newState === "open");
+    }
+    function onBeforeToggle(e: Event) {
+      const ev = e as ToggleEvent;
+      if (ev.newState !== "open") return;
+      if (window.matchMedia("(max-width: 800px)").matches) {
+        pop!.style.top = "";
+        pop!.style.right = "";
+        pop!.style.left = "";
+        return;
       }
+      if (
+        typeof CSS !== "undefined" &&
+        CSS.supports("position-area: block-end")
+      ) {
+        return;
+      }
+      const btn = triggerRef.current;
+      if (!btn || !pop) return;
+      const rect = btn.getBoundingClientRect();
+      pop.style.top = `${Math.round(rect.bottom + 8)}px`;
+      pop.style.right = `${Math.max(12, Math.round(window.innerWidth - rect.right))}px`;
+      pop.style.left = "auto";
     }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setPopOpen(false);
-    }
-    document.addEventListener("mousedown", onDoc);
-    window.addEventListener("keydown", onKey);
+    pop.addEventListener("toggle", onToggle);
+    pop.addEventListener("beforetoggle", onBeforeToggle);
     return () => {
-      document.removeEventListener("mousedown", onDoc);
-      window.removeEventListener("keydown", onKey);
+      pop.removeEventListener("toggle", onToggle);
+      pop.removeEventListener("beforetoggle", onBeforeToggle);
     };
-  }, [popOpen]);
+  }, []);
+
+  function closeFilterPopover() {
+    const pop = popRef.current;
+    if (pop && pop.matches(":popover-open")) {
+      pop.hidePopover();
+    }
+    setPopOpen(false);
+  }
 
   const matchesDefault =
     filter === defaultView.filter &&
@@ -171,7 +200,7 @@ export function SagaSearchFilterBar({
   const rows = allRows.filter((r) => r.key === "all" || !readOnly || r.count > 0);
 
   return (
-    <div className="sf-wrap" ref={popRef}>
+    <div className="sf-wrap">
       <div className="sf-v3-bar">
         <div className="sf-v3-search-box">
           {hasAnyActiveFilter && (
@@ -236,11 +265,11 @@ export function SagaSearchFilterBar({
             placeholder={
               hasAnyActiveFilter
                 ? fr
-                  ? "Rechercher..."
-                  : "Search..."
+                  ? "Rechercher…"
+                  : "Search…"
                 : fr
-                  ? "Rechercher un souvenir, un #tag, un proche..."
-                  : "Search a memory, #tag, family member..."
+                  ? "Rechercher dans la Saga…"
+                  : "Search Saga…"
             }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -285,24 +314,39 @@ export function SagaSearchFilterBar({
             >
               <UiIcon name="video" size={16} />
             </button>
-            <div style={{ position: "relative" }}>
+            <div className="sf-filter-anchor-wrap">
               <button
+                ref={triggerRef}
                 type="button"
+                popoverTarget={popoverId}
                 aria-expanded={popOpen}
-                className={`sf-v3-inline-btn ${filter !== "all" || activeTag ? "is-on" : ""}`}
-                onClick={() => setPopOpen((v) => !v)}
+                aria-controls={popoverId}
+                className={`sf-v3-inline-btn sf-filter-trigger ${filter !== "all" || activeTag ? "is-on" : ""}`}
                 title={fr ? "Filtrer par catégorie ou tag" : "Filter by type or tag"}
                 aria-label={fr ? "Filtrer par catégorie ou tag" : "Filter by type or tag"}
               >
                 <UiIcon name="sliders" size={16} />
               </button>
 
-              {popOpen && (
               <div
-                className="sf-popover is-right"
-                role="dialog"
-                aria-label={fr ? "Options de filtre" : "Filter options"}
+                ref={popRef}
+                id={popoverId}
+                popover="auto"
+                className="sf-popover"
               >
+                <div className="sf-sheet-grab" aria-hidden="true" />
+                <div className="sf-sheet-head">
+                  <strong>{fr ? "Filtres de la Saga" : "Saga filters"}</strong>
+                  <button
+                    type="button"
+                    className="v2-btn-ghost"
+                    onClick={closeFilterPopover}
+                    aria-label={fr ? "Fermer les filtres" : "Close filters"}
+                  >
+                    <UiIcon name="close" size={16} />
+                  </button>
+                </div>
+
                 <div className="sf-pop-section">
                   <div className="sf-pop-heading">
                     {fr ? "Catégorie" : "Category"}
@@ -311,6 +355,7 @@ export function SagaSearchFilterBar({
                     <button
                       key={r.key}
                       type="button"
+                      aria-pressed={filter === r.key}
                       className={`sf-pop-row ${filter === r.key ? "is-active" : ""}`}
                       onClick={() => setFilter(r.key)}
                     >
@@ -356,10 +401,11 @@ export function SagaSearchFilterBar({
                         <button
                           key={tg}
                           type="button"
+                          aria-pressed={activeTag === tg}
                           className={`v2-tag-pill ${activeTag === tg ? "is-active" : ""}`}
                           onClick={() => {
                             setActiveTag(activeTag === tg ? null : tg);
-                            setPopOpen(false);
+                            closeFilterPopover();
                           }}
                         >
                           #{tg}
@@ -384,7 +430,7 @@ export function SagaSearchFilterBar({
                         className="sf-pop-default-btn"
                         onClick={() => {
                           onSaveAsDefault({ filter, onlyPhotos, onlyVideos });
-                          setPopOpen(false);
+                          closeFilterPopover();
                         }}
                       >
                         <UiIcon name="check" size={14} />
@@ -411,7 +457,6 @@ export function SagaSearchFilterBar({
                   )
                 )}
               </div>
-            )}
             </div>
           </div>
         </div>
@@ -419,12 +464,18 @@ export function SagaSearchFilterBar({
         {!readOnly && canAddMemory && (
           <button
             type="button"
-            className="v2-btn-primary"
+            className="v2-btn-primary sf-add-btn"
             aria-expanded={composerOpen}
+            aria-label={fr ? "Ajouter un souvenir" : "Add memory"}
             onClick={onToggleComposer}
           >
-            <UiIcon name="plus" size={15} />
-            <span>{fr ? "Ajouter un souvenir" : "Add memory"}</span>
+            <UiIcon name="plus" size={16} />
+            <span className="sf-add-label-desktop">
+              {fr ? "Ajouter un souvenir" : "Add memory"}
+            </span>
+            <span className="sf-add-label-mobile">
+              {fr ? "Souvenir" : "Memory"}
+            </span>
           </button>
         )}
       </div>

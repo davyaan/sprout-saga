@@ -378,11 +378,15 @@ export function UiIcon({
     | "moon"
     | "auto"
     | "check"
+    | "copy"
     | "plus"
     | "chevron-left"
     | "chevron-right"
     | "arrow-left"
     | "arrow-right"
+    | "arrow-up"
+    | "calendar"
+    | "play"
     | "undo"
     | "trash"
     | "edit"
@@ -509,6 +513,13 @@ export function UiIcon({
           <path d="M4.5 10.5l3.5 3.5 7.5-7.5" />
         </svg>
       );
+    case "copy":
+      return (
+        <svg {...common}>
+          <rect x="7" y="7" width="9.5" height="9.5" rx="2" />
+          <path d="M5 13H4.5A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5V5" />
+        </svg>
+      );
     case "plus":
       return (
         <svg {...common}>
@@ -537,6 +548,31 @@ export function UiIcon({
       return (
         <svg {...common}>
           <path d="M4.5 10h11M11 5.5L15.5 10 11 14.5" />
+        </svg>
+      );
+    case "arrow-up":
+      return (
+        <svg {...common}>
+          <path d="M10 15.5v-11M5.5 9L10 4.5 14.5 9" />
+        </svg>
+      );
+    case "calendar":
+      return (
+        <svg {...common}>
+          <rect x="3" y="4.5" width="14" height="12.5" rx="2" />
+          <path d="M6.5 2.8v3.2M13.5 2.8v3.2M3 8.5h14" />
+        </svg>
+      );
+    case "play":
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 16 16"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M4.2 2.8v10.4L13 8 4.2 2.8Z" />
         </svg>
       );
     case "undo":

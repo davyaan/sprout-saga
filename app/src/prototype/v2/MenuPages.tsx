@@ -1,12 +1,11 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   GRANTABLE_RIGHT_GROUPS,
   toggleRightWithDependencies,
   type GrantableRight,
 } from "../../lib/rights";
 import { t } from "../catalogs";
-import { formatShortDate } from "../mockState";
-import { getDefaultSagaViewForMember } from "../mockState";
+import { formatShortDate, getDefaultSagaViewForMember } from "../mockState";
 import { UiIcon } from "../PrototypeArt";
 import { SAGA_DEFAULT_PRESETS } from "./SagaFilterPrototypes";
 import type { WorldProps } from "../shared/protoActions";
@@ -22,7 +21,10 @@ export const PALETTE_OPTIONS: ReadonlyArray<{
   {
     key: "lavender",
     label: { fr: "Lavande", en: "Lavender" },
-    desc: { fr: "Doux la nuit, élégant sur blanc", en: "Soft at night, crisp on white" },
+    desc: {
+      fr: "Doux la nuit, élégant sur blanc",
+      en: "Soft at night, crisp on white",
+    },
     darkSwatch: "#b79eff",
     lightSwatch: "#6240c8",
   },
@@ -58,19 +60,14 @@ export function InboxPage({
   actions,
 }: Pick<WorldProps, "store" | "locale" | "actions">) {
   const fr = locale === "fr";
+  const quietId = useId();
+  const pushId = useId();
+  const unreadCount = store.notifications.filter((n) => n.unread).length;
+
   return (
     <div className="v2-two-col">
       <section className="v2-surface">
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 10,
-            flexWrap: "wrap",
-            marginBottom: 14,
-          }}
-        >
+        <div className="v2-section-head">
           <div>
             <h1 className="v2-h1" style={{ fontSize: "1.65rem" }}>
               {fr ? "Boîte de réception" : "Inbox"}
@@ -81,48 +78,49 @@ export function InboxPage({
                 : "Shared family moments and earned badges."}
             </p>
           </div>
-          <button
-            type="button"
-            className="v2-btn-secondary"
-            onClick={actions.markAllNotificationsRead}
-          >
-            {fr ? "Tout marquer lu" : "Mark all read"}
-          </button>
+          {unreadCount > 0 ? (
+            <button
+              type="button"
+              className="v2-btn-secondary"
+              onClick={actions.markAllNotificationsRead}
+            >
+              <UiIcon name="check" size={15} />
+              <span>{fr ? "Tout marquer lu" : "Mark all read"}</span>
+            </button>
+          ) : (
+            <span className="v2-inbox-all-read" role="status">
+              <UiIcon name="check" size={14} />
+              <span>{fr ? "Tout est lu" : "All caught up"}</span>
+            </span>
+          )}
         </div>
 
-        {store.notifications.map((n) => (
-          <div
-            key={n.id}
-            className="v2-row-sep"
-            style={{ alignItems: "flex-start" }}
-          >
-            <div>
-              <strong>
-                {n.unread ? "• " : ""}
-                {t(n.title, locale)}
-              </strong>
-              <p
-                style={{
-                  margin: "4px 0 0",
-                  fontSize: "0.88rem",
-                  color: "var(--v2-muted)",
-                }}
-              >
-                {t(n.body, locale)}
-              </p>
-            </div>
-            <span
-              className="v2-mono"
-              style={{
-                fontSize: "0.76rem",
-                color: "var(--v2-faint)",
-                whiteSpace: "nowrap",
-              }}
+        <ul className="v2-notif-list">
+          {store.notifications.map((n) => (
+            <li
+              key={n.id}
+              className={`v2-row-sep v2-notif-row ${n.unread ? "is-unread" : "is-read"}`}
             >
-              {t(n.createdAtLabel, locale)}
-            </span>
-          </div>
-        ))}
+              <div className="v2-notif-body">
+                <div className="v2-notif-title-line">
+                  {n.unread && (
+                    <>
+                      <span className="v2-notif-dot" aria-hidden="true" />
+                      <span className="v2-sr-only">
+                        {fr ? "Non lu : " : "Unread: "}
+                      </span>
+                    </>
+                  )}
+                  <strong>{t(n.title, locale)}</strong>
+                </div>
+                <p className="v2-notif-desc">{t(n.body, locale)}</p>
+              </div>
+              <span className="v2-mono v2-notif-time">
+                {t(n.createdAtLabel, locale)}
+              </span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="v2-surface">
@@ -135,36 +133,63 @@ export function InboxPage({
             : "Zero nag reminders. During quiet hours, alerts rest silently until morning."}
         </p>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <button
-            type="button"
-            aria-pressed={store.notificationPrefs.quietHoursEnabled}
-            className={`v2-chip ${store.notificationPrefs.quietHoursEnabled ? "is-active" : ""}`}
-            style={{ justifyContent: "flex-start" }}
-            onClick={() => actions.toggleNotificationPref("quietHoursEnabled")}
-          >
-            <UiIcon name="moon" size={16} />
-            <span>
-              {fr
-                ? `Heures calmes (${store.notificationPrefs.quietHoursStart} – ${store.notificationPrefs.quietHoursEnd})`
-                : `Quiet hours (${store.notificationPrefs.quietHoursStart} – ${store.notificationPrefs.quietHoursEnd})`}
+        <div className="v2-switch-list">
+          <label className="v2-switch-row" htmlFor={quietId}>
+            <span className="v2-switch-meta">
+              <span className="v2-switch-icon" aria-hidden="true">
+                <UiIcon name="moon" size={17} />
+              </span>
+              <span>
+                <strong className="v2-switch-title">
+                  {fr ? "Heures calmes" : "Quiet hours"}
+                </strong>
+                <span className="v2-switch-desc v2-mono">
+                  {store.notificationPrefs.quietHoursStart} –{" "}
+                  {store.notificationPrefs.quietHoursEnd}
+                </span>
+              </span>
             </span>
-          </button>
+            <input
+              id={quietId}
+              type="checkbox"
+              role="switch"
+              {...({ switch: "" } as Record<string, string>)}
+              className="v2-switch"
+              checked={store.notificationPrefs.quietHoursEnabled}
+              onChange={() =>
+                actions.toggleNotificationPref("quietHoursEnabled")
+              }
+            />
+          </label>
 
-          <button
-            type="button"
-            aria-pressed={store.notificationPrefs.webPushThisDevice}
-            className={`v2-chip ${store.notificationPrefs.webPushThisDevice ? "is-active" : ""}`}
-            style={{ justifyContent: "flex-start" }}
-            onClick={() => actions.toggleNotificationPref("webPushThisDevice")}
-          >
-            <UiIcon name="bell" size={16} />
-            <span>
-              {fr
-                ? "Notifications Web Push sur cet appareil"
-                : "Web Push on this device"}
+          <label className="v2-switch-row" htmlFor={pushId}>
+            <span className="v2-switch-meta">
+              <span className="v2-switch-icon" aria-hidden="true">
+                <UiIcon name="bell" size={17} />
+              </span>
+              <span>
+                <strong className="v2-switch-title">
+                  {fr ? "Notifications sur cet appareil" : "Push on this device"}
+                </strong>
+                <span className="v2-switch-desc">
+                  {fr
+                    ? "Souvenirs partagés et badges obtenus"
+                    : "Shared moments and earned badges"}
+                </span>
+              </span>
             </span>
-          </button>
+            <input
+              id={pushId}
+              type="checkbox"
+              role="switch"
+              {...({ switch: "" } as Record<string, string>)}
+              className="v2-switch"
+              checked={store.notificationPrefs.webPushThisDevice}
+              onChange={() =>
+                actions.toggleNotificationPref("webPushThisDevice")
+              }
+            />
+          </label>
         </div>
       </section>
     </div>
@@ -204,7 +229,10 @@ export function SettingsPage({
   );
 
   return (
-    <div className="v2-main-narrow" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+    <div
+      className="v2-main-narrow"
+      style={{ display: "flex", flexDirection: "column", gap: 18 }}
+    >
       <div>
         <h1 className="v2-h1">{fr ? "Paramètres" : "Settings"}</h1>
         <p className="v2-sub">
@@ -224,30 +252,52 @@ export function SettingsPage({
             ? "Chaque membre de la famille peut choisir la teinte qui lui correspond le mieux."
             : "Each family member can pick their own accent color."}
         </p>
-        <div className="v2-palette-grid" style={{ marginTop: 14 }}>
-          {PALETTE_OPTIONS.map((opt) => (
-            <button
-              key={opt.key}
-              type="button"
-              aria-pressed={palette === opt.key}
-              className={`v2-palette-card ${palette === opt.key ? "is-active" : ""}`}
-              onClick={() => onPaletteChange(opt.key)}
-            >
-              <span
-                className="v2-palette-dot"
-                style={{
-                  background:
-                    resolvedTheme === "dark" ? opt.darkSwatch : opt.lightSwatch,
-                }}
-              />
-              <div>
-                <strong style={{ display: "block" }}>{opt.label[locale]}</strong>
-                <span style={{ fontSize: "0.78rem", color: "var(--v2-muted)" }}>
-                  {opt.desc[locale]}
+        <div
+          className="v2-palette-grid"
+          role="group"
+          aria-label={
+            fr ? "Palette de couleur personnelle" : "Personal accent palette"
+          }
+        >
+          {PALETTE_OPTIONS.map((opt) => {
+            const active = palette === opt.key;
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                aria-pressed={active}
+                className={`v2-palette-card ${active ? "is-active" : ""}`}
+                onClick={() => onPaletteChange(opt.key)}
+              >
+                <span
+                  className="v2-palette-dot"
+                  aria-hidden="true"
+                  style={{
+                    background:
+                      resolvedTheme === "dark"
+                        ? opt.darkSwatch
+                        : opt.lightSwatch,
+                  }}
+                />
+                <span className="v2-palette-copy">
+                  <strong style={{ display: "block" }}>
+                    {opt.label[locale]}
+                  </strong>
+                  <span
+                    style={{ fontSize: "0.8rem", color: "var(--v2-muted)" }}
+                  >
+                    {opt.desc[locale]}
+                  </span>
                 </span>
-              </div>
-            </button>
-          ))}
+                <span
+                  className={`v2-palette-check ${active ? "is-visible" : ""}`}
+                  aria-hidden="true"
+                >
+                  <UiIcon name="check" size={14} />
+                </span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -261,7 +311,13 @@ export function SettingsPage({
             ? "Choisissez ce qui s'affiche en premier à l'ouverture de la Saga. Par défaut, les proches invités (grands-parents, nounou) arrivent sur les souvenirs avec photos."
             : "Choose what opens first in the Saga. By default, invited relatives (grandparents, nanny) land on photo memories."}
         </p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+        <div
+          style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}
+          role="group"
+          aria-label={
+            fr ? "Vue par défaut de la Saga" : "Default Saga view"
+          }
+        >
           {SAGA_DEFAULT_PRESETS.map((preset) => {
             const active =
               currentDefaultView.filter === preset.view.filter &&
@@ -293,12 +349,26 @@ export function SettingsPage({
             ? "Le mode Automatique bascule en nuit faible éblouissement entre 22h et 08h."
             : "Auto switches to low-glare dark mode between 22:00 and 08:00."}
         </p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+        <div
+          style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}
+          role="group"
+          aria-label={fr ? "Thème nuit ou jour" : "Theme mode"}
+        >
           {(
             [
-              { key: "auto", icon: "auto", fr: "Automatique (22h–08h)", en: "Auto (22:00–08:00)" },
+              {
+                key: "auto",
+                icon: "auto",
+                fr: "Automatique (22h–08h)",
+                en: "Auto (22:00–08:00)",
+              },
               { key: "dark", icon: "moon", fr: "Nuit sombre", en: "Dark" },
-              { key: "light", icon: "sun", fr: "Jour blanc", en: "Crisp white" },
+              {
+                key: "light",
+                icon: "sun",
+                fr: "Jour blanc",
+                en: "Crisp white",
+              },
             ] as ReadonlyArray<{
               key: ThemePreference;
               icon: "auto" | "moon" | "sun";
@@ -323,7 +393,11 @@ export function SettingsPage({
       {/* Language */}
       <section className="v2-surface">
         <h2 className="v2-h2">{fr ? "Langue de l'application" : "Language"}</h2>
-        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+        <div
+          style={{ display: "flex", gap: 8, marginTop: 12 }}
+          role="group"
+          aria-label={fr ? "Langue de l'application" : "Application language"}
+        >
           <button
             type="button"
             aria-pressed={locale === "fr"}
@@ -347,6 +421,116 @@ export function SettingsPage({
 }
 
 /* ==========================================================================
+   COPY BUTTON HELPER (Invoker Command + Async Clipboard + legacy fallback)
+   ========================================================================== */
+function legacyCopyText(text: string): boolean {
+  const previousFocus = document.activeElement as HTMLElement | null;
+  const field = Object.assign(document.createElement("textarea"), {
+    value: text,
+  });
+  field.setAttribute("readonly", "");
+  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0";
+  document.body.append(field);
+  field.select();
+  try {
+    return document.execCommand("copy");
+  } finally {
+    field.remove();
+    previousFocus?.focus({ preventScroll: true });
+  }
+}
+
+let lastCopyAnnouncement = "";
+
+function InviteCopyButton({
+  targetId,
+  copyText,
+  ariaLabel,
+  locale,
+}: {
+  targetId: string;
+  copyText: string;
+  ariaLabel: string;
+  locale: "fr" | "en";
+}) {
+  const fr = locale === "fr";
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const [announcement, setAnnouncement] = useState("");
+  const timerRef = useRef<number | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  async function handleCopy() {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(copyText);
+        ok = true;
+      } else {
+        ok = legacyCopyText(copyText);
+      }
+    } catch {
+      ok = legacyCopyText(copyText);
+    }
+
+    let msg = ok ? (fr ? "Copié" : "Copied") : fr ? "Échec" : "Copy failed";
+    if (msg === lastCopyAnnouncement) msg += "\u00A0";
+    lastCopyAnnouncement = msg;
+
+    setState(ok ? "copied" : "failed");
+    setAnnouncement("");
+    requestAnimationFrame(() => setAnnouncement(msg));
+
+    timerRef.current = window.setTimeout(() => {
+      setState("idle");
+      setAnnouncement("");
+    }, 2000);
+  }
+
+  return (
+    <span className="v2-copy-wrap">
+      <button
+        ref={btnRef}
+        type="button"
+        className={`v2-btn-secondary v2-copy-btn ${state === "copied" ? "is-copied" : ""}`}
+        aria-label={ariaLabel}
+        data-copied={state === "copied" ? "" : undefined}
+        data-failed={state === "failed" ? "" : undefined}
+        {...({ command: "--copy", commandfor: targetId } as Record<
+          string,
+          string
+        >)}
+        onClick={handleCopy}
+      >
+        <UiIcon name={state === "copied" ? "check" : "copy"} size={15} />
+        <span>
+          {state === "copied"
+            ? fr
+              ? "Copié"
+              : "Copied"
+            : state === "failed"
+              ? fr
+                ? "Échec"
+                : "Failed"
+              : fr
+                ? "Copier"
+                : "Copy"}
+        </span>
+      </button>
+      <span className="v2-sr-only" role="status">
+        {announcement}
+      </span>
+    </span>
+  );
+}
+
+/* ==========================================================================
    PAGE 3 — INVITATIONS
    ========================================================================== */
 export function InvitesPage({
@@ -355,6 +539,11 @@ export function InvitesPage({
   actions,
 }: Pick<WorldProps, "store" | "locale" | "actions">) {
   const fr = locale === "fr";
+  const formHeadingId = useId();
+  const labelId = useId();
+  const roleIdField = useId();
+  const circleIdField = useId();
+
   const [label, setLabel] = useState("");
   const [roleId, setRoleId] = useState("role-grandparent");
   const [circleId, setCircleId] = useState("cir-grandparents");
@@ -385,23 +574,46 @@ export function InvitesPage({
         ) : (
           store.invites.map((inv) => {
             const role = store.roles.find((r) => r.id === inv.roleId);
+            const codeElId = `invite-code-${inv.id}`;
+            const shareUrl = `https://minipo.ch/join/${inv.code}`;
             return (
-              <div key={inv.id} className="v2-row-sep">
-                <div>
-                  <strong className="v2-mono">{inv.code}</strong> ·{" "}
-                  {inv.relationshipLabel}
+              <div key={inv.id} className="v2-row-sep v2-invite-row">
+                <div className="v2-invite-info">
+                  <div>
+                    <strong id={codeElId} className="v2-mono">
+                      {inv.code}
+                    </strong>{" "}
+                    · {inv.relationshipLabel}
+                  </div>
                   <div style={{ fontSize: "0.8rem", color: "var(--v2-muted)" }}>
                     {role?.name ?? ""} · {fr ? "Expire le" : "Expires"}{" "}
                     {formatShortDate(inv.expiresAt, locale)}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="v2-btn-danger"
-                  onClick={() => actions.revokeInvite(inv.id)}
-                >
-                  {fr ? "Révoquer" : "Revoke"}
-                </button>
+                <div className="v2-invite-actions">
+                  <InviteCopyButton
+                    targetId={codeElId}
+                    copyText={shareUrl}
+                    ariaLabel={
+                      fr
+                        ? `Copier le lien d'invitation pour ${inv.relationshipLabel} (${inv.code})`
+                        : `Copy invite link for ${inv.relationshipLabel} (${inv.code})`
+                    }
+                    locale={locale}
+                  />
+                  <button
+                    type="button"
+                    className="v2-btn-danger"
+                    aria-label={
+                      fr
+                        ? `Révoquer l'invitation pour ${inv.relationshipLabel} (${inv.code})`
+                        : `Revoke invite for ${inv.relationshipLabel} (${inv.code})`
+                    }
+                    onClick={() => actions.revokeInvite(inv.id)}
+                  >
+                    {fr ? "Révoquer" : "Revoke"}
+                  </button>
+                </div>
               </div>
             );
           })
@@ -410,6 +622,7 @@ export function InvitesPage({
 
       <form
         className="v2-surface"
+        aria-labelledby={formHeadingId}
         onSubmit={(e) => {
           e.preventDefault();
           actions.createInvite({
@@ -422,23 +635,30 @@ export function InvitesPage({
           setLabel("");
         }}
       >
-        <h2 className="v2-h2">
+        <h2 id={formHeadingId} className="v2-h2">
           {fr ? "Inviter un proche" : "Invite a family member"}
         </h2>
         <div className="v2-form-grid">
-          <label className="v2-field">
-            <span>{fr ? "Lien affiché" : "Relationship label"}</span>
+          <div className="v2-field">
+            <label htmlFor={labelId}>
+              {fr ? "Lien affiché" : "Relationship label"}
+            </label>
             <input
+              id={labelId}
+              name="relationshipLabel"
               type="text"
               className="v2-input"
+              enterKeyHint="next"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder={fr ? "Ex. Papi, Tata Léa" : "e.g. Grandpa, Aunt Lea"}
             />
-          </label>
-          <label className="v2-field">
-            <span>{fr ? "Rôle" : "Role"}</span>
+          </div>
+          <div className="v2-field">
+            <label htmlFor={roleIdField}>{fr ? "Rôle" : "Role"}</label>
             <select
+              id={roleIdField}
+              name="roleId"
               className="v2-select"
               value={roleId}
               onChange={(e) => setRoleId(e.target.value)}
@@ -449,10 +669,12 @@ export function InvitesPage({
                 </option>
               ))}
             </select>
-          </label>
-          <label className="v2-field">
-            <span>{fr ? "Cercle" : "Circle"}</span>
+          </div>
+          <div className="v2-field">
+            <label htmlFor={circleIdField}>{fr ? "Cercle" : "Circle"}</label>
             <select
+              id={circleIdField}
+              name="circleId"
               className="v2-select"
               value={circleId}
               onChange={(e) => setCircleId(e.target.value)}
@@ -463,22 +685,18 @@ export function InvitesPage({
                 </option>
               ))}
             </select>
-          </label>
+          </div>
         </div>
 
         <div style={{ marginTop: 14 }}>
-          <span
-            style={{
-              display: "block",
-              fontSize: "0.84rem",
-              fontWeight: 600,
-              color: "var(--v2-muted)",
-              marginBottom: 6,
-            }}
-          >
+          <span className="v2-field-label-inline">
             {fr ? "Périmètre d'accès" : "Access scope"}
           </span>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <div
+            style={{ display: "flex", gap: 6, flexWrap: "wrap" }}
+            role="group"
+            aria-label={fr ? "Périmètre d'accès" : "Access scope"}
+          >
             <button
               type="button"
               aria-pressed={scopeKind === "all"}
@@ -501,12 +719,16 @@ export function InvitesPage({
                   aria-pressed={sel}
                   className={`v2-chip ${sel ? "is-active" : ""}`}
                   onClick={() => {
-                    setScopeKind("selected");
-                    setScopedIds((prev) =>
-                      prev.includes(ent.id)
-                        ? prev.filter((x) => x !== ent.id)
-                        : [...prev, ent.id],
-                    );
+                    const next = sel
+                      ? scopedIds.filter((x) => x !== ent.id)
+                      : [...scopedIds, ent.id];
+                    if (next.length === 0) {
+                      setScopeKind("all");
+                      setScopedIds([ent.id]);
+                    } else {
+                      setScopeKind("selected");
+                      setScopedIds(next);
+                    }
                   }}
                 >
                   {title}
@@ -522,7 +744,9 @@ export function InvitesPage({
           style={{ marginTop: 16 }}
         >
           <UiIcon name="plus" size={16} />
-          <span>{fr ? "Générer le lien d'invitation" : "Generate invite link"}</span>
+          <span>
+            {fr ? "Générer le lien d'invitation" : "Generate invite link"}
+          </span>
         </button>
       </form>
     </div>
@@ -538,7 +762,16 @@ export function AdminPage({
   actions,
 }: Pick<WorldProps, "store" | "locale" | "actions">) {
   const fr = locale === "fr";
+  const roleFormHeadingId = useId();
+  const roleNameId = useId();
+  const roleErrorId = useId();
+  const pregFormHeadingId = useId();
+  const pregNickId = useId();
+  const pregDueId = useId();
+
+  const roleInputRef = useRef<HTMLInputElement | null>(null);
   const [roleName, setRoleName] = useState("");
+  const [roleError, setRoleError] = useState("");
   const [roleRights, setRoleRights] = useState<GrantableRight[]>([
     "child.view",
     "memory.view",
@@ -555,7 +788,9 @@ export function AdminPage({
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div>
         <h1 className="v2-h1">
-          {fr ? `Administration · ${store.familyName}` : `Administration · ${store.familyName}`}
+          {fr
+            ? `Administration · ${store.familyName}`
+            : `Administration · ${store.familyName}`}
         </h1>
         <p className="v2-sub">
           {fr
@@ -579,45 +814,32 @@ export function AdminPage({
                   className="v2-row-sep"
                   style={{ flexDirection: "column", alignItems: "stretch" }}
                 >
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: 10,
-                    }}
-                  >
-                    <div>
+                  <div className="v2-admin-member-head">
+                    <div className="v2-admin-member-name">
                       <strong>
                         {m.displayName} ({m.relationshipLabel})
                       </strong>
                       {m.status === "former" && (
-                        <span style={{ fontSize: "0.8rem", color: "var(--v2-muted)" }}>
+                        <span
+                          style={{
+                            fontSize: "0.8rem",
+                            color: "var(--v2-muted)",
+                          }}
+                        >
                           {" "}
                           · {fr ? "Ancien membre" : "Former member"}
                         </span>
                       )}
                     </div>
                     {m.status === "active" && (
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                        {m.id !== store.currentViewerMembershipId && (
-                          <button
-                            type="button"
-                            className="v2-btn-secondary"
-                            onClick={() => actions.startPreviewAs(m.id)}
-                            title={
-                              fr
-                                ? `Aperçu lecture seule en tant que ${m.displayName}`
-                                : `Read-only preview as ${m.displayName}`
-                            }
-                          >
-                            <span>{fr ? "Voir comme" : "View as"}</span>
-                          </button>
-                        )}
+                      <div className="v2-admin-member-controls">
                         <select
-                          className="v2-select"
-                          style={{ width: "auto" }}
-                          aria-label={`${m.displayName} role`}
+                          className="v2-select v2-admin-role-select"
+                          aria-label={
+                            fr
+                              ? `Rôle de ${m.displayName}`
+                              : `Role for ${m.displayName}`
+                          }
                           value={m.roleId}
                           onChange={(e) =>
                             actions.assignMemberRole(m.id, e.target.value)
@@ -629,6 +851,20 @@ export function AdminPage({
                             </option>
                           ))}
                         </select>
+                        {m.id !== store.currentViewerMembershipId && (
+                          <button
+                            type="button"
+                            className="v2-btn-secondary"
+                            onClick={() => actions.startPreviewAs(m.id)}
+                            aria-label={
+                              fr
+                                ? `Aperçu lecture seule en tant que ${m.displayName}`
+                                : `Read-only preview as ${m.displayName}`
+                            }
+                          >
+                            <span>{fr ? "Voir comme" : "View as"}</span>
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -641,6 +877,12 @@ export function AdminPage({
                         flexWrap: "wrap",
                         marginTop: 8,
                       }}
+                      role="group"
+                      aria-label={
+                        fr
+                          ? `Périmètre de ${m.displayName}`
+                          : `Scope for ${m.displayName}`
+                      }
                     >
                       <button
                         type="button"
@@ -666,7 +908,9 @@ export function AdminPage({
                             className={`v2-chip ${checked ? "is-active" : ""}`}
                             onClick={() => {
                               const next = checked
-                                ? m.scopedCharacterIds.filter((x) => x !== ent.id)
+                                ? m.scopedCharacterIds.filter(
+                                    (x) => x !== ent.id,
+                                  )
                                 : [...m.scopedCharacterIds, ent.id];
                               actions.setMemberScope(
                                 m.id,
@@ -698,7 +942,18 @@ export function AdminPage({
                 style={{ flexDirection: "column", alignItems: "stretch" }}
               >
                 <strong>{c.name}</strong>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    gap: 6,
+                    flexWrap: "wrap",
+                    marginTop: 6,
+                  }}
+                  role="group"
+                  aria-label={
+                    fr ? `Membres du cercle ${c.name}` : `Members of ${c.name}`
+                  }
+                >
                   {store.members
                     .filter((m) => m.status === "active")
                     .map((m) => {
@@ -723,111 +978,189 @@ export function AdminPage({
 
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           {/* Custom Roles */}
-          <section className="v2-surface">
-            <h2 className="v2-h2" style={{ marginBottom: 10 }}>
+          <form
+            className="v2-surface"
+            aria-labelledby={roleFormHeadingId}
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              const trimmed = roleName.trim();
+              if (!trimmed) {
+                setRoleError(
+                  fr
+                    ? "Indiquez un nom pour ce rôle (ex. Baby-sitter)."
+                    : "Enter a name for this role (e.g. Friday sitter).",
+                );
+                roleInputRef.current?.focus();
+                return;
+              }
+              actions.createCustomRole(trimmed, roleRights);
+              setRoleName("");
+              setRoleError("");
+            }}
+          >
+            <h2
+              id={roleFormHeadingId}
+              className="v2-h2"
+              style={{ marginBottom: 10 }}
+            >
               {fr ? "Rôles sur mesure" : "Custom roles"}
             </h2>
-            <input
-              type="text"
-              className="v2-input"
-              aria-label={fr ? "Nom du rôle" : "Role name"}
-              placeholder={fr ? "Ex. Baby-sitter du vendredi" : "e.g. Friday sitter"}
-              value={roleName}
-              onChange={(e) => setRoleName(e.target.value)}
-            />
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
-              {GRANTABLE_RIGHT_GROUPS.flatMap((g) => g.rights).map((rt) => {
-                const has = roleRights.includes(rt.key);
-                return (
-                  <button
-                    key={rt.key}
-                    type="button"
-                    aria-pressed={has}
-                    className={`v2-chip ${has ? "is-active" : ""}`}
-                    onClick={() =>
-                      setRoleRights((curr) =>
-                        toggleRightWithDependencies(curr, rt.key, !has),
-                      )
-                    }
-                  >
-                    {fr ? rt.labelFr : rt.label}
-                  </button>
-                );
-              })}
+            <div className="v2-field">
+              <label htmlFor={roleNameId}>
+                {fr ? "Nom du rôle" : "Role name"}
+              </label>
+              <input
+                ref={roleInputRef}
+                id={roleNameId}
+                name="roleName"
+                type="text"
+                required
+                className="v2-input"
+                aria-invalid={roleError ? "true" : undefined}
+                aria-describedby={roleError ? roleErrorId : undefined}
+                placeholder={
+                  fr ? "Ex. Baby-sitter du vendredi" : "e.g. Friday sitter"
+                }
+                value={roleName}
+                onChange={(e) => {
+                  setRoleName(e.target.value);
+                  if (roleError) setRoleError("");
+                }}
+              />
+              {roleError && (
+                <span id={roleErrorId} className="v2-field-error" role="alert">
+                  {roleError}
+                </span>
+              )}
             </div>
+
+            <div className="v2-right-groups">
+              {GRANTABLE_RIGHT_GROUPS.map((group) => (
+                <fieldset key={group.label} className="v2-right-group">
+                  <legend className="v2-right-group-legend">
+                    {fr ? group.labelFr : group.label}
+                  </legend>
+                  <div className="v2-right-group-chips">
+                    {group.rights.map((rt) => {
+                      const has = roleRights.includes(rt.key);
+                      return (
+                        <button
+                          key={rt.key}
+                          type="button"
+                          aria-pressed={has}
+                          className={`v2-chip ${has ? "is-active" : ""}`}
+                          onClick={() =>
+                            setRoleRights((curr) =>
+                              toggleRightWithDependencies(curr, rt.key, !has),
+                            )
+                          }
+                        >
+                          {fr ? rt.labelFr : rt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ))}
+            </div>
+
             <button
-              type="button"
+              type="submit"
               className="v2-btn-primary"
-              style={{ marginTop: 12 }}
-              disabled={!roleName.trim()}
-              onClick={() => {
-                actions.createCustomRole(roleName.trim(), roleRights);
-                setRoleName("");
-              }}
+              style={{ marginTop: 14 }}
             >
-              {fr ? "Enregistrer le rôle" : "Save role"}
+              <UiIcon name="check" size={16} />
+              <span>{fr ? "Enregistrer le rôle" : "Save role"}</span>
             </button>
-          </section>
+          </form>
 
           {/* Children & Optional Pregnancy */}
           <section className="v2-surface">
             <h2 className="v2-h2" style={{ marginBottom: 10 }}>
               {fr ? "Enfants & Grossesses" : "Children & Pregnancies"}
             </h2>
-            {allEntities.map((ent) => (
-              <div key={ent.id} className="v2-row-sep">
-                <strong>
-                  {ent.kind === "child"
-                    ? `${ent.name}${ent.petName ? ` (« ${ent.petName} »)` : ""}`
-                    : `${ent.babies[0]?.nickname ?? "Grossesse"} (${fr ? "Grossesse en cours" : "Active pregnancy"})`}
-                </strong>
-                <button
-                  type="button"
-                  className="v2-btn-secondary"
-                  onClick={() => {
-                    actions.setActiveCharacter(ent.id);
-                    actions.navigateScreen("saga");
-                  }}
-                >
-                  {fr ? "Ouvrir" : "Open"}
-                </button>
-              </div>
-            ))}
+            {allEntities.map((ent) => {
+              const title =
+                ent.kind === "child"
+                  ? `${ent.name}${ent.petName ? ` (« ${ent.petName} »)` : ""}`
+                  : `${ent.babies[0]?.nickname ?? "Grossesse"} (${fr ? "Grossesse en cours" : "Active pregnancy"})`;
+              return (
+                <div key={ent.id} className="v2-row-sep">
+                  <strong>{title}</strong>
+                  <button
+                    type="button"
+                    className="v2-btn-secondary"
+                    aria-label={
+                      fr ? `Ouvrir ${title}` : `Open ${title}`
+                    }
+                    onClick={() => {
+                      actions.setActiveCharacter(ent.id);
+                      actions.navigateScreen("saga");
+                    }}
+                  >
+                    {fr ? "Ouvrir" : "Open"}
+                  </button>
+                </div>
+              );
+            })}
 
             <form
-              style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--v2-border)" }}
+              aria-labelledby={pregFormHeadingId}
+              style={{
+                marginTop: 14,
+                paddingTop: 12,
+                borderTop: "1px solid var(--v2-border)",
+              }}
               onSubmit={(e) => {
                 e.preventDefault();
-                actions.addNewPregnancy(newPregNick, newPregDue);
+                actions.addNewPregnancy(newPregNick.trim() || "Noisette", newPregDue);
               }}
             >
-              <strong style={{ display: "block", marginBottom: 8 }}>
+              <h3
+                id={pregFormHeadingId}
+                style={{
+                  margin: "0 0 10px",
+                  fontSize: "0.94rem",
+                  fontWeight: 700,
+                }}
+              >
                 {fr ? "Ajouter une nouvelle grossesse" : "Add a new Pregnancy"}
-              </strong>
+              </h3>
               <div className="v2-form-grid">
-                <label className="v2-field">
-                  <span>{fr ? "Surnom" : "Nickname"}</span>
+                <div className="v2-field">
+                  <label htmlFor={pregNickId}>
+                    {fr ? "Surnom" : "Nickname"}
+                  </label>
                   <input
+                    id={pregNickId}
+                    name="nickname"
                     type="text"
+                    required
                     className="v2-input"
                     value={newPregNick}
                     onChange={(e) => setNewPregNick(e.target.value)}
                   />
-                </label>
-                <label className="v2-field">
-                  <span>{fr ? "Terme prévu" : "Due date"}</span>
+                </div>
+                <div className="v2-field">
+                  <label htmlFor={pregDueId}>
+                    {fr ? "Terme prévu" : "Due date"}
+                  </label>
                   <input
+                    id={pregDueId}
+                    name="dueDate"
                     type="date"
+                    required
                     className="v2-input v2-mono"
                     value={newPregDue}
                     onChange={(e) => setNewPregDue(e.target.value)}
                   />
-                </label>
+                </div>
               </div>
               <button
                 type="submit"
                 className="v2-btn-secondary"
-                style={{ marginTop: 10 }}
+                style={{ marginTop: 12 }}
               >
                 <UiIcon name="plus" size={16} />
                 <span>{fr ? "Créer la grossesse" : "Create pregnancy"}</span>

@@ -20,10 +20,10 @@ export interface PrototypeActions {
   setRewindDate: (isoDate: string) => void;
   navigateScreen: (screen: ScreenKey) => void;
 
-  /** Unified 1-tap quick care logger (always stamps today's date, triggers instant Undo toast). */
-  logQuickCare: (kind: ActionKind) => void;
+  /** Unified 1-tap quick care logger (always stamps today's date, triggers instant Undo toast). Returns created action id. */
+  logQuickCare: (kind: ActionKind) => string;
 
-  /** Detailed care logger (for optional details sheet). */
+  /** Detailed care logger (for optional details sheet). Returns created action id. */
   logCareAction: (input: {
     kind: ActionKind;
     localDate: string;
@@ -34,7 +34,21 @@ export interface PrototypeActions {
     medicineName?: string;
     dose?: string;
     note?: string;
-  }) => void;
+  }) => string;
+  updateCareAction: (
+    id: string,
+    patch: {
+      kind?: ActionKind;
+      localDate?: string;
+      localHour?: number;
+      diaperSubtype?: "wet" | "dirty" | "both";
+      feedSubtype?: "breast" | "bottle" | "solids";
+      amountMl?: number;
+      medicineName?: string;
+      dose?: string;
+      note?: string;
+    },
+  ) => void;
   softDeleteCareAction: (id: string) => void;
 
   unlockMilestone: (input: {

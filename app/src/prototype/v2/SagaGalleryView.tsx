@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { t } from "../catalogs";
 import {
   formatMeasurementValue,
@@ -333,21 +333,19 @@ export function SagaGalleryView({
 
   // Only the latest / current year is expanded by default; older years stay collapsed until clicked!
   const latestYear = yearGroups[0]?.year ?? "2026";
-  const [expandedYears, setExpandedYears] = useState<Record<string, boolean>>({});
+  const mobileJumpId = useId();
+  const mobileJumpRef = useRef<HTMLDivElement | null>(null);
 
-  function isYearExpanded(year: string): boolean {
-    if (year in expandedYears) return expandedYears[year];
-    return year === latestYear;
-  }
-
-  function toggleYear(year: string) {
-    setExpandedYears((prev) => ({
-      ...prev,
-      [year]: !isYearExpanded(year),
-    }));
-  }
+  const characterDisplayName =
+    derived.activeEntity.kind === "child"
+      ? derived.activeEntity.name
+      : derived.activeEntity.babies[0]?.nickname ?? "Crevette";
 
   function jumpToMonth(ym: string) {
+    const sheet = mobileJumpRef.current;
+    if (sheet && sheet.matches(":popover-open")) {
+      sheet.hidePopover();
+    }
     const el = document.getElementById(`saga-month-${ym}`);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -364,6 +362,12 @@ export function SagaGalleryView({
 
   return (
     <div>
+      <h1 className="v2-visually-hidden">
+        {fr
+          ? `Saga de ${characterDisplayName}`
+          : `${characterDisplayName}'s Saga`}
+      </h1>
+
       {/* Unified Search + Inline Filters Bar */}
       <SagaSearchFilterBar
         filter={filter}
@@ -424,7 +428,7 @@ export function SagaGalleryView({
                   id={`saga-year-${yg.year}`}
                   className="sa-year-section"
                 >
-                  {/* Subtle Year Divider (shown cleanly between years; omitted above first year unless multi-year context helps) */}
+                  {/* Subtle Year Divider + Mobile Quick-Jump Trigger */}
                   {(yIdx > 0 || yearGroups.length > 1) && (
                     <div className="sa-year-divider">
                       <h2 className="sa-year-title v2-mono">{yg.year}</h2>
@@ -436,11 +440,28 @@ export function SagaGalleryView({
                         </span>
                         <MediaCountBadges counts={yg.media} locale={locale} />
                       </span>
+                      {yIdx === 0 && (
+                        <button
+                          type="button"
+                          popoverTarget={mobileJumpId}
+                          aria-controls={mobileJumpId}
+                          className="sa-mobile-jump-btn"
+                          aria-label={
+                            fr
+                              ? "Parcourir par année et mois"
+                              : "Browse by year and month"
+                          }
+                        >
+                          <UiIcon name="calendar" size={14} />
+                          <span>{fr ? "Dates" : "Dates"}</span>
+                        </button>
+                      )}
                     </div>
                   )}
 
                   <div className="sa-chapter-stack">
-                    {yg.items.map((entry) => {
+                    {yg.items.map((entry, entryIdx) => {
+                      const isFirstCard = yIdx === 0 && entryIdx === 0;
                       const ym = entry.date.slice(0, 7);
                       const isFirstOfMonth = !seenMonths.has(ym);
                       if (isFirstOfMonth) seenMonths.add(ym);
@@ -481,6 +502,7 @@ export function SagaGalleryView({
                             <SagaEventGallery
                               items={mediaItems}
                               locale={locale}
+                              isFirstCard={isFirstCard}
                               onOpenLightbox={(idx) =>
                                 setLightbox({
                                   entryTitle: entry.title,
@@ -494,60 +516,73 @@ export function SagaGalleryView({
 
                             <div className="sa-album-body">
                               <div className="sa-album-meta">
-                                <span
-                                  className={`v2-kind-pill ${meta.accent ? "is-accent" : ""}`}
-                                >
-                                  {entry.branch && (
-                                    <BranchPixelIcon
-                                      branch={entry.branch}
-                                      size={14}
-                                    />
-                                  )}
-                                  <span>{meta.label}</span>
-                                </span>
-                                <span className="v2-mono">
-                                  {formatEntryDateShort(entry, locale)}
-                                </span>
-                                {ageTag && (
-                                  <span className="v2-mono">· {ageTag}</span>
-                                )}
-                                {entry.authorLabel && (
-                                  <span>· {entry.authorLabel}</span>
-                                )}
-                                {entry.audienceLabel && (
-                                  <span>· {entry.audienceLabel}</span>
-                                )}
-                                {canEdit && !isEditing && (
-                                  <div
-                                    style={{
-                                      marginLeft: "auto",
-                                      display: "inline-flex",
-                                      gap: 2,
-                                    }}
+                                <div className="sa-album-meta-main">
+                                  <span
+                                    className={`v2-kind-pill ${meta.accent ? "is-accent" : ""}`}
                                   >
+                                    {entry.branch && (
+                                      <BranchPixelIcon
+                                        branch={entry.branch}
+                                        size={14}
+                                      />
+                                    )}
+                                    <span>{meta.label}</span>
+                                  </span>
+                                  <span className="v2-mono sa-date-age">
+                                    {formatEntryDateShort(entry, locale)}
+                                    {ageTag ? ` · ${ageTag}` : ""}
+                                  </span>
+                                  {(entry.authorLabel || entry.audienceLabel) && (
+                                    <span className="sa-album-meta-people">
+                                      {entry.authorLabel && (
+                                        <span>{entry.authorLabel}</span>
+                                      )}
+                                      {entry.authorLabel &&
+                                        entry.audienceLabel && (
+                                          <span
+                                            className="sa-dot-sep"
+                                            aria-hidden="true"
+                                          >
+                                            ·
+                                          </span>
+                                        )}
+                                      {entry.audienceLabel && (
+                                        <span>{entry.audienceLabel}</span>
+                                      )}
+                                    </span>
+                                  )}
+                                </div>
+                                {canEdit && !isEditing && (
+                                  <div className="sa-album-meta-actions">
                                     <button
                                       type="button"
-                                      className="v2-btn-ghost"
-                                      style={{ minHeight: 36, minWidth: 36 }}
+                                      className="v2-btn-ghost sa-card-action-btn"
                                       onClick={() => {
                                         setEditingId(rawMem.id);
                                         setEditTitle(rawMem.title);
                                         setEditNote(rawMem.note);
                                       }}
-                                      aria-label={fr ? "Modifier" : "Edit"}
+                                      aria-label={
+                                        fr
+                                          ? `Modifier « ${entry.title} »`
+                                          : `Edit "${entry.title}"`
+                                      }
                                     >
-                                      <UiIcon name="edit" size={15} />
+                                      <UiIcon name="edit" size={16} />
                                     </button>
                                     <button
                                       type="button"
-                                      className="v2-btn-ghost"
-                                      style={{ minHeight: 36, minWidth: 36 }}
+                                      className="v2-btn-ghost sa-card-action-btn"
                                       onClick={() =>
                                         actions.deleteMemory(rawMem.id)
                                       }
-                                      aria-label={fr ? "Supprimer" : "Delete"}
+                                      aria-label={
+                                        fr
+                                          ? `Supprimer « ${entry.title} »`
+                                          : `Delete "${entry.title}"`
+                                      }
                                     >
-                                      <UiIcon name="trash" size={15} />
+                                      <UiIcon name="trash" size={16} />
                                     </button>
                                   </div>
                                 )}
@@ -745,90 +780,87 @@ export function SagaGalleryView({
           )}
         </div>
 
-        {/* Desktop Right Rail: Year→Month Accordion + Vitals */}
+        {/* Desktop Right Rail: Native <details> Year→Month Accordion + Vitals */}
         <aside className="v2-saga-aside">
           <section className="v2-surface v2-aside-card">
-              <h2
-                className="v2-h2"
-                style={{ fontSize: "0.98rem", marginBottom: 8 }}
-              >
-                {fr ? "Parcourir par année" : "Browse by year"}
-              </h2>
+            <h2
+              className="v2-h2"
+              style={{ fontSize: "0.98rem", marginBottom: 8 }}
+            >
+              {fr ? "Parcourir par année" : "Browse by year"}
+            </h2>
 
-              <nav
-                className="sa-year-tree"
-                aria-label={fr ? "Accès rapide par année et mois" : "Jump by year and month"}
-              >
-                {yearGroups.map((yg) => {
-                  const open = isYearExpanded(yg.year);
-                  return (
-                    <div key={yg.year} className="sa-year-group">
-                      <button
-                        type="button"
-                        aria-expanded={open}
-                        className={`sa-year-toggle ${open ? "is-open" : ""}`}
-                        onClick={() => toggleYear(yg.year)}
+            <nav
+              className="sa-year-tree"
+              aria-label={fr ? "Années et mois" : "Years and months"}
+            >
+              {yearGroups.map((yg) => (
+                <details
+                  key={yg.year}
+                  className="sa-year-group"
+                  open={yg.year === latestYear}
+                >
+                  <summary className="sa-year-toggle">
+                    <span className="sa-year-toggle-left">
+                      <span className="sa-chevron" aria-hidden="true">
+                        <UiIcon name="chevron-right" size={14} />
+                      </span>
+                      <strong className="v2-mono">{yg.year}</strong>
+                    </span>
+                    <span className="sa-year-right-meta">
+                      <MediaCountBadges counts={yg.media} locale={locale} />
+                      <span
+                        className="v2-mono"
+                        style={{
+                          fontSize: "0.74rem",
+                          color: "var(--v2-muted)",
+                        }}
                       >
-                        <span className="sa-year-toggle-left">
-                          <span className={`sa-chevron ${open ? "is-open" : ""}`}>
-                            <UiIcon name="chevron-right" size={14} />
-                          </span>
-                          <strong className="v2-mono">{yg.year}</strong>
-                        </span>
-                        <span className="sa-year-right-meta">
-                          <MediaCountBadges counts={yg.media} locale={locale} />
-                          <span
-                            className="v2-mono"
-                            style={{ fontSize: "0.74rem", color: "var(--v2-muted)" }}
-                          >
-                            {yg.totalMoments}
-                          </span>
-                        </span>
-                      </button>
+                        {yg.totalMoments}
+                      </span>
+                    </span>
+                  </summary>
 
-                      {open && (
-                        <div className="sa-month-sublist">
-                          {yg.months.map((m) => {
-                            const hasMedia =
-                              m.media.photos + m.media.videos + m.media.pdfs > 0;
-                            return (
-                              <button
-                                key={m.ym}
-                                type="button"
-                                className="sa-jump-link"
-                                onClick={() => jumpToMonth(m.ym)}
-                              >
-                                <span>{m.label}</span>
-                                {hasMedia ? (
-                                  <MediaCountBadges
-                                    counts={m.media}
-                                    locale={locale}
-                                  />
-                                ) : (
-                                  <span
-                                    className="v2-mono"
-                                    style={{
-                                      fontSize: "0.72rem",
-                                      color: "var(--v2-muted)",
-                                    }}
-                                  >
-                                    {m.count}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </nav>
-            </section>
+                  <div className="sa-month-sublist">
+                    {yg.months.map((m) => {
+                      const hasMedia =
+                        m.media.photos + m.media.videos + m.media.pdfs > 0;
+                      return (
+                        <button
+                          key={m.ym}
+                          type="button"
+                          className="sa-jump-link"
+                          onClick={() => jumpToMonth(m.ym)}
+                        >
+                          <span>{m.label}</span>
+                          {hasMedia ? (
+                            <MediaCountBadges
+                              counts={m.media}
+                              locale={locale}
+                            />
+                          ) : (
+                            <span
+                              className="v2-mono"
+                              style={{
+                                fontSize: "0.72rem",
+                                color: "var(--v2-muted)",
+                              }}
+                            >
+                              {m.count}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </details>
+              ))}
+            </nav>
+          </section>
 
-            {derived.ChildAsOfDate &&
-              !derived.isPreSproutRewind &&
-              viewer.can("measurement.view") && (
+          {derived.ChildAsOfDate &&
+            !derived.isPreSproutRewind &&
+            viewer.can("measurement.view") && (
               <section className="v2-surface v2-aside-card">
                 <div className="v2-aside-head">
                   <h2 className="v2-h2" style={{ fontSize: "0.98rem" }}>
@@ -844,7 +876,8 @@ export function SagaGalleryView({
                     }}
                     onClick={() => actions.navigateScreen("sheet")}
                   >
-                    {fr ? "Fiche" : "Sheet"} →
+                    <span>{fr ? "Fiche" : "Sheet"}</span>
+                    <UiIcon name="arrow-right" size={14} />
                   </button>
                 </div>
                 <dl className="v2-aside-stats">
@@ -908,6 +941,91 @@ export function SagaGalleryView({
               </section>
             )}
           </aside>
+      </div>
+
+      {/* Mobile/Tablet Year→Month Quick-Jump Sheet (Feature parity with Desktop rail) */}
+      <div
+        ref={mobileJumpRef}
+        id={mobileJumpId}
+        popover="auto"
+        className="sa-mobile-jump-sheet"
+      >
+        <div className="sf-sheet-grab" aria-hidden="true" />
+        <div className="sf-sheet-head">
+          <strong>{fr ? "Parcourir par année" : "Browse by year"}</strong>
+          <button
+            type="button"
+            className="v2-btn-ghost"
+            onClick={() => {
+              const sheet = mobileJumpRef.current;
+              if (sheet && sheet.matches(":popover-open")) {
+                sheet.hidePopover();
+              }
+            }}
+            aria-label={fr ? "Fermer la navigation par dates" : "Close date browser"}
+          >
+            <UiIcon name="close" size={16} />
+          </button>
+        </div>
+        <nav
+          className="sa-year-tree"
+          aria-label={fr ? "Années et mois (mobile)" : "Years and months (mobile)"}
+        >
+          {yearGroups.map((yg) => (
+            <details
+              key={`mob-${yg.year}`}
+              className="sa-year-group"
+              open={yg.year === latestYear}
+            >
+              <summary className="sa-year-toggle">
+                <span className="sa-year-toggle-left">
+                  <span className="sa-chevron" aria-hidden="true">
+                    <UiIcon name="chevron-right" size={14} />
+                  </span>
+                  <strong className="v2-mono">{yg.year}</strong>
+                </span>
+                <span className="sa-year-right-meta">
+                  <MediaCountBadges counts={yg.media} locale={locale} />
+                  <span
+                    className="v2-mono"
+                    style={{ fontSize: "0.76rem", color: "var(--v2-muted)" }}
+                  >
+                    {yg.totalMoments}
+                  </span>
+                </span>
+              </summary>
+              <div className="sa-month-sublist">
+                {yg.months.map((m) => {
+                  const hasMedia =
+                    m.media.photos + m.media.videos + m.media.pdfs > 0;
+                  return (
+                    <button
+                      key={`mob-${m.ym}`}
+                      type="button"
+                      className="sa-jump-link"
+                      onClick={() => jumpToMonth(m.ym)}
+                    >
+                      <span>{m.label}</span>
+                      {hasMedia ? (
+                        <MediaCountBadges counts={m.media} locale={locale} />
+                      ) : (
+                        <span
+                          className="v2-mono"
+                          style={{
+                            fontSize: "0.74rem",
+                            color: "var(--v2-muted)",
+                          }}
+                        >
+                          {m.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </details>
+          ))}
+        </nav>
       </div>
 
       <SagaPhotoLightbox

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { t } from "../catalogs";
+import { UiIcon } from "../PrototypeArt";
 import type { GalleryMediaItem, Locale } from "../types";
 
 function VideoTileOverlay({
@@ -15,19 +16,10 @@ function VideoTileOverlay({
         className={`sg-video-play-orb ${compact ? "is-compact" : ""}`}
         aria-hidden="true"
       >
-        <svg
-          width={compact ? 14 : 18}
-          height={compact ? 14 : 18}
-          viewBox="0 0 24 24"
-          fill="currentColor"
-        >
-          <path d="M8 5.5v13l10.5-6.5L8 5.5z" />
-        </svg>
+        <UiIcon name="play" size={compact ? 14 : 18} />
       </span>
       <span className="sg-video-duration-pill v2-mono">
-        <svg width="9" height="9" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M4 2.5v11l9-5.5L4 2.5z" />
-        </svg>
+        <UiIcon name="play" size={9} />
         <span>{duration ?? "0:15"}</span>
       </span>
     </>
@@ -41,10 +33,12 @@ export function SagaEventGallery({
   items,
   locale,
   onOpenLightbox,
+  isFirstCard = false,
 }: {
   items: GalleryMediaItem[];
   locale: Locale;
   onOpenLightbox: (index: number) => void;
+  isFirstCard?: boolean;
 }) {
   const fr = locale === "fr";
   const [expanded, setExpanded] = useState(false);
@@ -81,7 +75,15 @@ export function SagaEventGallery({
                   : `View photo: ${t(item.alt, locale)}`
             }
           >
-            <img src={item.url} alt={t(item.alt, locale)} loading="lazy" />
+            <img
+              src={item.url}
+              alt={t(item.alt, locale)}
+              width={960}
+              height={640}
+              loading={isFirstCard && idx === 0 ? undefined : "lazy"}
+              fetchPriority={isFirstCard && idx === 0 ? "high" : undefined}
+              decoding={isFirstCard && idx === 0 ? "sync" : "async"}
+            />
             {item.kind === "video" && (
               <VideoTileOverlay duration={item.duration} />
             )}
@@ -126,9 +128,17 @@ export function SagaEventGallery({
                       : `View photo: ${t(item.alt, locale)}`
               }
             >
-              <img src={item.url} alt={t(item.alt, locale)} loading="lazy" />
+              <img
+                src={item.url}
+                alt={t(item.alt, locale)}
+                width={idx === 0 ? 960 : 480}
+                height={idx === 0 ? 640 : 340}
+                loading={isFirstCard && idx === 0 ? undefined : "lazy"}
+                fetchPriority={isFirstCard && idx === 0 ? "high" : undefined}
+                decoding={isFirstCard && idx === 0 ? "sync" : "async"}
+              />
               {item.kind === "video" && extra === 0 && (
-                <VideoTileOverlay duration={item.duration} />
+                <VideoTileOverlay duration={item.duration} compact={idx > 0} />
               )}
               {item.caption && extra === 0 && (
                 <span
@@ -172,7 +182,14 @@ export function SagaEventGallery({
                   : `Photo ${idx + 1} of ${items.length}: ${t(item.alt, locale)}`
             }
           >
-            <img src={item.url} alt={t(item.alt, locale)} loading="lazy" />
+            <img
+              src={item.url}
+              alt={t(item.alt, locale)}
+              width={320}
+              height={320}
+              loading="lazy"
+              decoding="async"
+            />
             {item.kind === "video" && (
               <VideoTileOverlay duration={item.duration} compact />
             )}
@@ -189,7 +206,7 @@ export function SagaEventGallery({
         onClick={() => setExpanded(false)}
       >
         <span>{collapseSummary}</span>
-        <span aria-hidden="true">↑</span>
+        <UiIcon name="arrow-up" size={14} />
       </button>
     </div>
   );
