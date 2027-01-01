@@ -1,10 +1,16 @@
+import { lazy, Suspense } from "react";
 import { Authenticated, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { Link, Route, Routes } from "react-router-dom";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "@convex/_generated/api";
 import { AuthPage } from "./pages/AuthPage";
 import { HomePage } from "./pages/HomePage";
 import { InvitePage } from "./pages/InvitePage";
+
+const PrototypeScreensPage = lazy(async () => {
+  const mod = await import("./prototype/PrototypeScreensPage");
+  return { default: mod.PrototypeScreensPage };
+});
 
 interface AppProps {
   convexConfigured: boolean;
@@ -25,6 +31,15 @@ function HeaderAccountControls() {
 }
 
 export default function App({ convexConfigured }: AppProps) {
+  const location = useLocation();
+  if (location.pathname.startsWith("/prototype/screens")) {
+    return (
+      <Suspense fallback={null}>
+        <PrototypeScreensPage />
+      </Suspense>
+    );
+  }
+
   return (
     <div className="app-shell">
       <header className="app-header">
